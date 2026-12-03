@@ -1,10 +1,15 @@
 import { CONFIG } from "./config.js";
 import { loadProducts } from "./data.js";
 
+const FAV_KEY = "neles-shop-favorites-v1";
+
 const grid = document.getElementById("product-grid");
 const statusEl = document.getElementById("shop-status");
 const countEl = document.getElementById("shop-count");
 const brandEl = document.getElementById("shop-brand");
+const favCountEl = document.getElementById("fav-count");
+const tabAll = document.getElementById("tab-all");
+const tabFav = document.getElementById("tab-fav");
 const toast = document.getElementById("toast");
 
 const gallery = document.getElementById("gallery");
@@ -15,15 +20,34 @@ const galleryStore = document.getElementById("gallery-store");
 const galleryTitle = document.getElementById("gallery-title");
 const galleryPrice = document.getElementById("gallery-price");
 const galleryCta = document.getElementById("gallery-cta");
+const galleryFav = document.getElementById("gallery-fav");
+const galleryFavLabel = document.getElementById("gallery-fav-label");
 const galleryStage = document.getElementById("gallery-stage");
 
-brandEl.textContent = CONFIG.shopName || "FOR YOU";
-document.title = CONFIG.shopName || "FOR YOU";
+const shopName = CONFIG.shopName || "Neles shop";
+brandEl.textContent = shopName;
+document.title = shopName;
 
 let products = [];
+let favorites = loadFavorites();
+let view = "all"; // all | favorites
 let galleryProduct = null;
 let galleryPos = 0;
 let touchX = null;
+
+function loadFavorites() {
+  try {
+    const raw = localStorage.getItem(FAV_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveFavorites() {
+  localStorage.setItem(FAV_KEY, JSON.stringify([...favorites]));
+}
 
 function showToast(msg) {
   toast.textContent = msg;
@@ -40,8 +64,41 @@ function heartSvg() {
   </svg>`;
 }
 
+function isFav(id) {
+  return favorites.has(String(id));
+}
+
+function toggleFavorite(id) {
+  const key = String(id);
+  if (favorites.has(key)) {
+    favorites.delete(key);
+    saveFavorites();
+    showToast("Aus Favoriten entfernt");
+    return false;
+  }
+  favorites.add(key);
+  saveFavorites();
+  showToast("Zu Favoriten hinzugefügt");
+  return true;
+}
+
+function visibleProducts() {
+  if (view === "favorites") {
+    return products.filter((p) => isFav(p.id));
+  }
+  return products;
+}
+
+function updateFavUi() {
+  favCountEl.textContent = String(favorites.size);
+  tabAll.classList.toggle("is-on", view === "all");
+  tabFav.classList.toggle("is-on", view === "favorites");
+}
+
 function renderGrid() {
-  countEl.textContent = `${products.length} Artikel`;
+  updateFavUi();
+  const list = visibleProducts();
+  countEl.textContent = `${list.length} Artikel`;
   grid.innerHTML = "";
 
   if (!products.length) {
@@ -51,10 +108,20 @@ function renderGrid() {
     return;
   }
 
+  if (!list.length) {
+    statusEl.hidden = false;
+    statusEl.textContent =
+      view === "favorites"
+        ? "Noch keine Favoriten — tippe aufs Herz."
+        : "Noch keine Picks — bald mehr.";
+    grid.hidden = true;
+    return;
+  }
+
   statusEl.hidden = true;
   grid.hidden = false;
 
-  for (const p of products) {
+  for (const p of list) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "card";
@@ -72,12 +139,18 @@ function renderGrid() {
 
     const heart = document.createElement("button");
     heart.type = "button";
-    heart.className = "card__heart";
-    heart.setAttribute("aria-label", "Merken");
+    heart.className = "card__heart" + (isFav(p.id) ? " is-on" : "");
+    heart.setAttribute("aria-label", "Favorisieren");
+    heart.setAttribute("aria-pressed", isFav(p.id) ? "true" : "false");
     heart.innerHTML = heartSvg();
     heart.addEventListener("click", (e) => {
       e.stopPropagation();
-      heart.classList.toggle("is-on");
+      const on = toggleFavorite(p.id);
+      heart.classList.toggle("is-on", on);
+      heart.setAttribute("aria-pressed", on ? "true" : "false");
+      updateFavUi();
+      if (view === "favorites" && !on) renderGrid();
+      syncGalleryFav();
     });
     media.appendChild(heart);
 
@@ -104,6 +177,14 @@ function imagesFor(p) {
   return imgs.length ? imgs : [""];
 }
 
+function syncGalleryFav() {
+  if (!galleryProduct) return;
+  const on = isFav(galleryProduct.id);
+  galleryFav.classList.toggle("is-on", on);
+  galleryFav.setAttribute("aria-pressed", on ? "true" : "false");
+  galleryFavLabel.textContent = on ? "Favorisiert" : "Favorisieren";
+}
+
 function openGallery(p) {
   galleryProduct = p;
   galleryPos = 0;
@@ -111,6 +192,8 @@ function openGallery(p) {
   galleryTitle.textContent = p.title || "";
   galleryPrice.textContent = p.price || "";
   galleryCta.href = p.url || "#";
+  document.querySelector(".gallery__fav-icon").innerHTML = heartSvg();
+  syncGalleryFav();
 
   const imgs = imagesFor(p);
   galleryTrack.innerHTML = "";
@@ -158,6 +241,28 @@ function paintGallery() {
     d.classList.toggle("is-on", i === galleryPos);
   });
 }
+
+tabAll.addEventListener("click", () => {
+  view = "all";
+  renderGrid();
+});
+
+tabFav.addEventListener("click", () => {
+  view = "favorites";
+  renderGrid();
+});
+
+galleryFav.addEventListener("click", () => {
+  if (!galleryProduct) return;
+  toggleFavorite(galleryProduct.id);
+  syncGalleryFav();
+  updateFavUi();
+  if (view === "favorites") renderGrid();
+  else {
+    // refresh heart on the card currently in the grid
+    renderGrid();
+  }
+});
 
 document.getElementById("gallery-close").addEventListener("click", closeGallery);
 document.getElementById("gallery-prev").addEventListener("click", () => {

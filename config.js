@@ -10,7 +10,7 @@
  * keeps picks in this browser (+ download button to update products.json).
  */
 export const CONFIG = {
-  shopName: "FOR YOU",
+  shopName: "Neles shop",
   addPassword: "picks",
   jsonbinBinId: "", // e.g. "67a1b2c3d4e5f6..."
   jsonbinApiKey: "", // X-Master-Key from jsonbin.io
