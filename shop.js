@@ -684,25 +684,24 @@ function softRefreshInBackground() {
 async function handleTrash(id) {
   if (busy) return;
   busy = true;
+  const snapshot = products.map((p) => ({ ...p }));
+  // Instant UI — don't wait for the network.
+  patchProductLocally(id, {
+    trashed: true,
+    trashedAt: new Date().toISOString(),
+  });
+  if (galleryProduct && String(galleryProduct.id) === String(id)) closeGallery();
+  renderGrid();
+  showToast("In Papierkorb");
   try {
-    const result = await trashProductById(id, products);
-    if (Array.isArray(result.products)) {
-      products = result.products;
-    } else {
-      patchProductLocally(id, {
-        trashed: true,
-        trashedAt: new Date().toISOString(),
-      });
-    }
-    if (galleryProduct && String(galleryProduct.id) === String(id)) {
-      closeGallery();
-    }
-    renderGrid();
+    const result = await trashProductById(id, snapshot);
     toastForWrite(result, "In Papierkorb");
     softRefreshInBackground();
   } catch (err) {
     console.error(err);
-    showToast("Löschen fehlgeschlagen");
+    products = snapshot;
+    renderGrid();
+    showToast("Löschen fehlgeschlagen — rückgängig");
   } finally {
     busy = false;
   }
@@ -711,29 +710,29 @@ async function handleTrash(id) {
 async function handleRestore(id) {
   if (busy) return;
   busy = true;
+  const snapshot = products.map((p) => ({ ...p }));
+  const key = String(id);
+  products = products.map((p) => {
+    if (String(p.id) !== key) return p;
+    const { trashed, trashedAt, ...rest } = p;
+    return rest;
+  });
+  if (galleryProduct && String(galleryProduct.id) === key) {
+    galleryProduct = products.find((p) => String(p.id) === key) || null;
+    if (galleryProduct) syncGalleryTrash();
+    else closeGallery();
+  }
+  renderGrid();
+  showToast("Wiederhergestellt");
   try {
-    const result = await restoreProductById(id, products);
-    if (Array.isArray(result.products)) {
-      products = result.products;
-    } else {
-      const key = String(id);
-      products = products.map((p) => {
-        if (String(p.id) !== key) return p;
-        const { trashed, trashedAt, ...rest } = p;
-        return rest;
-      });
-    }
-    if (galleryProduct && String(galleryProduct.id) === String(id)) {
-      galleryProduct = products.find((p) => String(p.id) === String(id)) || null;
-      if (galleryProduct) syncGalleryTrash();
-      else closeGallery();
-    }
-    renderGrid();
+    const result = await restoreProductById(id, snapshot);
     toastForWrite(result, "Wiederhergestellt");
     softRefreshInBackground();
   } catch (err) {
     console.error(err);
-    showToast("Wiederherstellen fehlgeschlagen");
+    products = snapshot;
+    renderGrid();
+    showToast("Wiederherstellen fehlgeschlagen — rückgängig");
   } finally {
     busy = false;
   }
@@ -745,24 +744,25 @@ async function handlePurge(id) {
     return;
   }
   busy = true;
+  const snapshot = products.map((p) => ({ ...p }));
+  const favSnap = new Set(favorites);
+  removeProductLocally(id);
+  favorites.delete(String(id));
+  saveFavorites();
+  if (galleryProduct && String(galleryProduct.id) === String(id)) closeGallery();
+  renderGrid();
+  showToast("Endgültig gelöscht");
   try {
-    const result = await purgeProductById(id, products);
-    if (Array.isArray(result.products)) {
-      products = result.products;
-    } else {
-      removeProductLocally(id);
-    }
-    favorites.delete(String(id));
-    saveFavorites();
-    if (galleryProduct && String(galleryProduct.id) === String(id)) {
-      closeGallery();
-    }
-    renderGrid();
+    const result = await purgeProductById(id, snapshot);
     toastForWrite(result, "Endgültig gelöscht");
     softRefreshInBackground();
   } catch (err) {
     console.error(err);
-    showToast("Löschen fehlgeschlagen");
+    products = snapshot;
+    favorites = favSnap;
+    saveFavorites();
+    renderGrid();
+    showToast("Löschen fehlgeschlagen — rückgängig");
   } finally {
     busy = false;
   }
