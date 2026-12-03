@@ -1,6 +1,17 @@
 {
   "products": [
     {
+      "id": "p_mx7tkwjn_t1jff2",
+      "url": "https://example.com/test-item",
+      "store": "TEST",
+      "title": "Debug Save",
+      "price": "1 EUR",
+      "images": [
+        "https://example.com/a.jpg"
+      ],
+      "createdAt": "2026-12-03T17:19:34.595Z"
+    },
+    {
       "id": "p_mx7t6xe7_axmp7m",
       "url": "https://www.bershka.com/de/gestreiftes-boxy-langarmshirt-c0p233408517.html?colorId=712",
       "store": "BERSHKA",
