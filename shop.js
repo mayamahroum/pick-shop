@@ -653,13 +653,21 @@ async function handleInspoDelete() {
   }
 }
 
+function toastForWrite(result, okMsg) {
+  if (result?.via === "helper") {
+    showToast(`${okMsg} · syncing live`);
+  } else {
+    showToast(`${okMsg} · nur lokal (Helper aus?)`);
+  }
+}
+
 async function handleTrash(id) {
   if (busy) return;
   busy = true;
   try {
     const result = await trashProductById(id, products);
     await refreshProducts(result.products);
-    showToast("In Papierkorb verschoben");
+    toastForWrite(result, "In Papierkorb");
     if (galleryProduct && String(galleryProduct.id) === String(id)) {
       closeGallery();
     }
@@ -678,7 +686,7 @@ async function handleRestore(id) {
   try {
     const result = await restoreProductById(id, products);
     await refreshProducts(result.products);
-    showToast("Wiederhergestellt");
+    toastForWrite(result, "Wiederhergestellt");
     if (galleryProduct && String(galleryProduct.id) === String(id)) {
       galleryProduct = products.find((p) => String(p.id) === String(id)) || null;
       if (galleryProduct) syncGalleryTrash();
@@ -704,7 +712,7 @@ async function handlePurge(id) {
     await refreshProducts(result.products);
     favorites.delete(String(id));
     saveFavorites();
-    showToast("Endgültig gelöscht");
+    toastForWrite(result, "Endgültig gelöscht");
     if (galleryProduct && String(galleryProduct.id) === String(id)) {
       closeGallery();
     }
@@ -744,7 +752,10 @@ async function saveNote(nextNote) {
         galleryProduct;
     }
     closeNoteModal();
-    showToast(String(nextNote || "").trim() ? "Notiz gespeichert" : "Notiz gelöscht");
+    toastForWrite(
+      result,
+      String(nextNote || "").trim() ? "Notiz gespeichert" : "Notiz gelöscht"
+    );
     renderGrid();
   } catch (err) {
     console.error(err);

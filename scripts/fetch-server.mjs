@@ -31,6 +31,13 @@ import {
   saveInspoItem,
   deleteInspoItem,
 } from "./inspo-store.mjs";
+import { syncGitHub } from "./sync-github.mjs";
+
+async function afterWrite(result) {
+  // Ensure push finishes (or logs failure) so live site can catch up.
+  await syncGitHub(["products.json"]);
+  return result;
+}
 
 const PORT = 8767;
 
@@ -98,7 +105,13 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const item = saveProduct(body);
-      send(res, 200, { ok: true, item, count: readProducts().length });
+      await afterWrite();
+      send(res, 200, {
+        ok: true,
+        item,
+        count: readProducts().length,
+        synced: true,
+      });
     } catch (err) {
       send(res, 400, { error: String(err.message || err) });
     }
@@ -109,7 +122,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const item = trashProduct(body.id);
-      send(res, 200, { ok: true, item });
+      await afterWrite();
+      send(res, 200, { ok: true, item, synced: true });
     } catch (err) {
       send(res, 400, { error: String(err.message || err) });
     }
@@ -120,7 +134,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const item = restoreProduct(body.id);
-      send(res, 200, { ok: true, item });
+      await afterWrite();
+      send(res, 200, { ok: true, item, synced: true });
     } catch (err) {
       send(res, 400, { error: String(err.message || err) });
     }
@@ -131,7 +146,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const result = purgeProduct(body.id);
-      send(res, 200, result);
+      await afterWrite();
+      send(res, 200, { ...result, synced: true });
     } catch (err) {
       send(res, 400, { error: String(err.message || err) });
     }
@@ -142,9 +158,20 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const item = setProductNote(body.id, body.note);
-      send(res, 200, { ok: true, item });
+      await afterWrite();
+      send(res, 200, { ok: true, item, synced: true });
     } catch (err) {
       send(res, 400, { error: String(err.message || err) });
+    }
+    return;
+  }
+
+  if (u.pathname === "/sync" && req.method === "POST") {
+    try {
+      await syncGitHub(["products.json", "inspo.json", "inspo"]);
+      send(res, 200, { ok: true, synced: true });
+    } catch (err) {
+      send(res, 500, { error: String(err.message || err) });
     }
     return;
   }

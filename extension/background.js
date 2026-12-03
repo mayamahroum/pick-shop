@@ -1,4 +1,8 @@
-import { CONFIG } from "./config.js";
+// Keep in sync with config.js (no ES modules — Chrome SW is more reliable this way).
+const CONFIG = {
+  jsonbinBinId: "", // e.g. "67a1b2c3d4e5f6..."
+  jsonbinApiKey: "", // X-Master-Key from jsonbin.io
+};
 
 const HELPER = "http://127.0.0.1:8767";
 
@@ -63,13 +67,9 @@ async function saveViaJsonBin(raw) {
   return { item, via: "jsonbin", count: next.length };
 }
 
-async function saveViaHelper(raw) {
+async function saveViaHelperFromSw(raw) {
   const health = await fetch(`${HELPER}/health`).catch(() => null);
-  if (!health?.ok) {
-    throw new Error(
-      "No JSONBin in extension/config.js, and local helper is not running (npm run fetch)."
-    );
-  }
+  if (!health?.ok) return null;
   const res = await fetch(`${HELPER}/save`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -80,19 +80,72 @@ async function saveViaHelper(raw) {
   return { item: data.item, via: "helper", count: data.count };
 }
 
-async function saveProduct(raw) {
+/** Page-world fetch — bypasses Chrome blocking localhost from the service worker. */
+async function saveViaHelperFromTab(tabId, raw) {
+  let injected;
+  try {
+    injected = await chrome.scripting.executeScript({
+      target: { tabId },
+      args: [HELPER, raw],
+      func: async (helper, payload) => {
+        try {
+          const health = await fetch(`${helper}/health`);
+          if (!health.ok) return { ok: false, error: "helper-down" };
+          const res = await fetch(`${helper}/save`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) return { ok: false, error: data.error || "Save failed" };
+          return { ok: true, item: data.item, count: data.count };
+        } catch (err) {
+          return { ok: false, error: String(err?.message || err) };
+        }
+      },
+    });
+  } catch (err) {
+    throw new Error(
+      /No tab with id/i.test(String(err?.message || err))
+        ? "Tab closed before save finished — keep the product tab open."
+        : err?.message || String(err)
+    );
+  }
+  const result = injected?.[0]?.result;
+  if (!result?.ok) {
+    throw new Error(
+      result?.error === "helper-down" ||
+        /Failed to fetch|NetworkError/i.test(result?.error || "")
+        ? "Helper not reachable. Keep `npm run fetch` running, then reload this extension."
+        : result?.error || "Save failed"
+    );
+  }
+  return { item: result.item, via: "helper", count: result.count };
+}
+
+async function saveViaHelper(tabId, raw) {
+  try {
+    const fromSw = await saveViaHelperFromSw(raw);
+    if (fromSw) return fromSw;
+  } catch {
+    /* try page-world next */
+  }
+  return saveViaHelperFromTab(tabId, raw);
+}
+
+async function saveProduct(tabId, raw) {
   // Prefer cloud when configured; also mirror to local helper when it's up
   // so products.json + GitHub Pages stay in sync too.
   if (hasJsonBin()) {
     const cloud = await saveViaJsonBin(raw);
     try {
-      await saveViaHelper(raw);
+      await saveViaHelper(tabId, raw);
     } catch {
       /* helper optional when JSONBin is primary */
     }
     return cloud;
   }
-  return saveViaHelper(raw);
+  return saveViaHelper(tabId, raw);
 }
 
 /** Injected into the product tab (must be self-contained). */
@@ -122,14 +175,19 @@ function extractFromPage() {
   const isProduct = (u) => {
     u = (u || "").toLowerCase();
     if (!/^https?:/.test(u)) return false;
-    if (/logo|favicon|sprite|icon|wordmark|svg(\?|$)/.test(u)) return false;
+    if (/logo|favicon|sprite|icon|wordmark|badge|payment|svg(\?|$)/.test(u)) {
+      return false;
+    }
     if (u.includes("media.weekday.com") || u.includes("hmgroup.com")) {
-      return /\/assets\/\d{3}\/[a-f0-9]{2}\/[a-f0-9]{2}\/[a-f0-9]{16,}.*(?:_xxl|_xl)/.test(
+      return /\/assets\/\d{3}\/[a-f0-9]{2}\/[a-f0-9]{2}\/[a-f0-9]{16,}.*(?:_xxl|_xl|_l)/.test(
         u
       );
     }
     if (/static\.(bershka|stradivarius|pullandbear)\.net/.test(u)) {
       return /\/(?:photos2|assets\/public)\//.test(u) && /\.jpe?g(\?|$)/.test(u);
+    }
+    if (u.includes("pxlecdn.com")) {
+      return /\/photos\/\d+\//.test(u);
     }
     if (u.includes("urbndata.com")) {
       return /\/is\/image\/urbanoutfitters\//.test(u);
@@ -137,15 +195,34 @@ function extractFromPage() {
     return /\.(jpe?g|webp)(\?|$)/.test(u);
   };
 
-  const collect = (root) => {
+  const isSoftProduct = (u) => {
+    u = (u || "").toLowerCase();
+    if (!/^https?:/.test(u)) return false;
+    if (/logo|favicon|sprite|icon|wordmark|badge|payment|svg(\?|$)|pixel|tracking/.test(u)) {
+      return false;
+    }
+    return (
+      u.includes("weekday") ||
+      u.includes("hmgroup") ||
+      u.includes("bershka") ||
+      u.includes("stradivarius") ||
+      u.includes("pullandbear") ||
+      u.includes("pxlecdn") ||
+      u.includes("urbndata") ||
+      /\.(jpe?g|webp)(\?|$)/.test(u)
+    );
+  };
+
+  const collect = (root, soft = false) => {
     const out = [];
+    const check = soft ? isSoftProduct : isProduct;
     for (const img of root.querySelectorAll("img")) {
       const alt = (img.getAttribute("alt") || "").trim();
       const cands = [img.currentSrc, img.src];
       const ss = img.getAttribute("srcset") || "";
       for (const part of ss.split(",")) cands.push(part.trim().split(/\s+/)[0]);
       for (const c of cands) {
-        if (isProduct(c)) out.push({ url: upgrade(c), alt });
+        if (check(c)) out.push({ url: upgrade(c), alt });
       }
     }
     return out;
@@ -162,6 +239,7 @@ function extractFromPage() {
     if (thumbs) found = collect(thumbs);
   }
   if (found.length < 1) found = collect(document);
+  if (found.length < 1) found = collect(document, true);
 
   const groups = new Map();
   for (const item of found) {
@@ -308,60 +386,102 @@ function extractFromPage() {
   };
 }
 
-async function setBadge(tabId, text, color = "#111111") {
-  await chrome.action.setBadgeBackgroundColor({ tabId, color });
-  await chrome.action.setBadgeText({ tabId, text });
+let badgeClearTimer = null;
+
+/** Global badge only — never pass tabId (avoids "No tab with id" errors). */
+function setBadge(text, color = "#111111") {
+  try {
+    chrome.action.setBadgeBackgroundColor({ color });
+    chrome.action.setBadgeText({ text: text || "" });
+  } catch {
+    /* ignore */
+  }
+  if (badgeClearTimer) clearTimeout(badgeClearTimer);
+  badgeClearTimer = null;
   if (text && text !== "…") {
-    setTimeout(() => chrome.action.setBadgeText({ tabId, text: "" }), 2500);
+    badgeClearTimer = setTimeout(() => {
+      try {
+        chrome.action.setBadgeText({ text: "" });
+      } catch {
+        /* ignore */
+      }
+    }, 2500);
   }
 }
 
-async function notify(title, message) {
+function notify(title, message) {
   try {
-    await chrome.notifications.create({
+    chrome.notifications.create({
       type: "basic",
       iconUrl: "icons/heart128.png",
       title,
-      message,
+      message: String(message || "").slice(0, 180),
     });
   } catch {
     /* optional */
   }
 }
 
-chrome.action.onClicked.addListener(async (tab) => {
-  if (!tab?.id) return;
+chrome.action.onClicked.addListener((tab) => {
+  // Never return a Promise to Chrome — rejected ones show under Errors.
+  handleHeartClick(tab).catch((err) => {
+    console.error(err);
+    setBadge("!", "#e11d48");
+    notify("Neles shop", err?.message || String(err));
+  });
+});
+
+async function handleHeartClick(tab) {
+  if (!tab?.id) {
+    setBadge("!", "#e11d48");
+    notify("Neles shop", "No active tab.");
+    return;
+  }
+  const tabId = tab.id;
+
   if (!tab.url || !/^https?:/i.test(tab.url)) {
-    await setBadge(tab.id, "!", "#e11d48");
-    await notify("Neles shop", "Open a product page first (Weekday, etc.).");
+    setBadge("!", "#e11d48");
+    notify("Neles shop", "Open a product page first (Weekday, etc.).");
+    return;
+  }
+
+  setBadge("…", "#111111");
+
+  let injected;
+  try {
+    injected = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: extractFromPage,
+    });
+  } catch (err) {
+    setBadge("!", "#e11d48");
+    notify(
+      "Neles shop",
+      `Can't read this page (${err.message || err}). Try a normal product URL.`
+    );
+    return;
+  }
+
+  const result = injected?.[0]?.result;
+  if (!result?.images?.length) {
+    setBadge("!", "#e11d48");
+    notify(
+      "Neles shop",
+      "No product images found — open the product photo gallery, then heart again."
+    );
     return;
   }
 
   try {
-    await setBadge(tab.id, "…", "#111111");
-
-    const [{ result }] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: extractFromPage,
-    });
-
-    if (!result?.images?.length) {
-      await setBadge(tab.id, "!", "#e11d48");
-      await notify("Neles shop", "No gallery images found on this page.");
-      return;
-    }
-
-    const saved = await saveProduct(result);
-
-    await setBadge(tab.id, "♥", "#e11d48");
+    const saved = await saveProduct(tabId, result);
+    setBadge("♥", "#e11d48");
     const where = saved.via === "jsonbin" ? "cloud" : "local";
-    await notify(
+    notify(
       `Saved to Neles shop (${where})`,
       `${result.store || "Item"} — ${result.title || "saved"} (${result.images.length} imgs)`
     );
   } catch (err) {
-    console.error(err);
-    await setBadge(tab.id, "!", "#e11d48");
-    await notify("Neles shop", String(err.message || err));
+    setBadge("!", "#e11d48");
+    notify("Neles shop", err?.message || String(err));
   }
-});
+}

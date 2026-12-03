@@ -1,3 +1,4 @@
 node_modules/
 last-fetch.json
 .playwright/
+.sync-github.log

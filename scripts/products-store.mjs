@@ -23,7 +23,7 @@ export function writeProducts(products) {
     "utf8"
   );
   // Local shop sees it immediately; GitHub Pages updates after this push.
-  syncGitHub(["products.json"]);
+  return syncGitHub(["products.json"]);
 }
 
 export function saveProduct(raw) {

@@ -195,14 +195,16 @@ async function mutateProduct(id, products, path, localApply) {
     await postHelper(path, { id });
     return { via: "helper", products: null };
   } catch (err) {
-    // Helper down or product only in browser storage — fall back locally.
-    if (!(err instanceof TypeError) && !/Failed to fetch|NetworkError|not found/i.test(String(err.message || err))) {
-      throw err;
-    }
+    const msg = String(err.message || err);
+    // Only fall back when helper is unreachable — not on real API errors.
+    const unreachable =
+      err instanceof TypeError ||
+      /Failed to fetch|NetworkError|Load failed|Helper not reachable/i.test(msg);
+    if (!unreachable) throw err;
   }
   const next = localApply(products, id);
   await saveProducts(next);
-  return { via: storageMode(), products: next };
+  return { via: "local-only", products: next };
 }
 
 /** Soft-delete into Papierkorb. */

@@ -17,7 +17,7 @@ Keep the helper running. Hearts write `products.json` and **auto-push to GitHub*
 ## Optional: JSONBin (instant cloud)
 
 1. Create a bin at [jsonbin.io](https://jsonbin.io) with `{ "products": [] }` (public read)
-2. Put Bin ID in `../config.js` and Bin ID + Master Key in `./config.js`
+2. Put Bin ID in `../config.js` and Bin ID + Master Key in `background.js` → `CONFIG`
 3. Reload the extension — hearts go to JSONBin (and still mirror to helper when it’s up)
 
 Badge **♥** = saved. Badge **!** = no images / helper not running / config missing.

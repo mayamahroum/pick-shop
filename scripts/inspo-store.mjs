@@ -33,7 +33,7 @@ export function writeInspo(items) {
     JSON.stringify({ items }, null, 2) + "\n",
     "utf8"
   );
-  syncGitHub(["inspo.json", "inspo"]);
+  return syncGitHub(["inspo.json", "inspo"]);
 }
 
 function parseDataUrl(dataUrl) {
