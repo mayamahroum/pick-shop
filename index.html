@@ -20,17 +20,75 @@
         </div>
       </header>
 
-      <nav class="shop__tabs" aria-label="Filter">
+      <nav class="shop__tabs" aria-label="Views">
         <button type="button" class="shop__tab is-on" id="tab-all" data-view="all">
-          Alle
+          Shop
         </button>
         <button type="button" class="shop__tab" id="tab-fav" data-view="favorites">
           Favoriten <span class="shop__tab-count" id="fav-count">0</span>
         </button>
+        <button type="button" class="shop__tab" id="tab-add" data-view="add">
+          + Add
+        </button>
       </nav>
 
-      <p class="status" id="shop-status">Lädt…</p>
-      <div class="grid" id="product-grid" hidden></div>
+      <section id="view-browse">
+        <p class="status" id="shop-status">Lädt…</p>
+        <div class="grid" id="product-grid" hidden></div>
+      </section>
+
+      <section id="view-add" class="add-panel" hidden>
+        <p class="lede">
+          Paste a product link. Weekday / Bershka / Stradivarius / Pull&amp;Bear /
+          Urban Outfitters usually block auto images — then right‑click the photo
+          → <strong>Copy Image Address</strong> and paste it below.
+        </p>
+        <p class="hint" id="mode-hint"></p>
+
+        <label>
+          Product URL
+          <input id="url" type="url" placeholder="https://…" />
+        </label>
+        <button type="button" class="btn" id="btn-fetch">Fetch from link</button>
+        <p class="hint" id="fetch-tip" hidden></p>
+
+        <div class="preview" id="preview" hidden>
+          <img id="preview-img" alt="" />
+          <div class="preview__text">
+            <strong id="preview-store"></strong>
+            <span id="preview-title"></span>
+            <span id="preview-price"></span>
+          </div>
+        </div>
+
+        <div class="row two">
+          <label>
+            Store name *
+            <input id="store" type="text" required placeholder="WEEKDAY" />
+          </label>
+          <label>
+            Price *
+            <input id="price" type="text" required placeholder="49.99 EUR" />
+          </label>
+        </div>
+
+        <label>
+          Title
+          <input id="title" type="text" placeholder="Product name" />
+        </label>
+
+        <label>
+          Image URL(s) — one per line *
+          <textarea id="images" placeholder="https://…/image.jpg"></textarea>
+        </label>
+
+        <button type="button" class="btn" id="btn-save">Save to shop</button>
+        <button type="button" class="btn btn--ghost" id="btn-download">
+          Download products.json
+        </button>
+
+        <div class="list" id="list"></div>
+      </section>
     </main>
 
     <div class="gallery" id="gallery" hidden>

@@ -1,5 +1,13 @@
 import { CONFIG } from "./config.js";
-import { loadProducts } from "./data.js";
+import {
+  downloadProductsJson,
+  fetchLinkMeta,
+  loadProducts,
+  newId,
+  saveProducts,
+  storageMode,
+  storeHintForUrl,
+} from "./data.js";
 
 const FAV_KEY = "neles-shop-favorites-v1";
 
@@ -8,8 +16,11 @@ const statusEl = document.getElementById("shop-status");
 const countEl = document.getElementById("shop-count");
 const brandEl = document.getElementById("shop-brand");
 const favCountEl = document.getElementById("fav-count");
+const viewBrowse = document.getElementById("view-browse");
+const viewAdd = document.getElementById("view-add");
 const tabAll = document.getElementById("tab-all");
 const tabFav = document.getElementById("tab-fav");
+const tabAdd = document.getElementById("tab-add");
 const toast = document.getElementById("toast");
 
 const gallery = document.getElementById("gallery");
@@ -24,13 +35,27 @@ const galleryFav = document.getElementById("gallery-fav");
 const galleryFavLabel = document.getElementById("gallery-fav-label");
 const galleryStage = document.getElementById("gallery-stage");
 
+const modeHint = document.getElementById("mode-hint");
+const fetchTip = document.getElementById("fetch-tip");
+const urlInput = document.getElementById("url");
+const storeInput = document.getElementById("store");
+const priceInput = document.getElementById("price");
+const titleInput = document.getElementById("title");
+const imagesInput = document.getElementById("images");
+const preview = document.getElementById("preview");
+const previewImg = document.getElementById("preview-img");
+const previewStore = document.getElementById("preview-store");
+const previewTitle = document.getElementById("preview-title");
+const previewPrice = document.getElementById("preview-price");
+const listEl = document.getElementById("list");
+
 const shopName = CONFIG.shopName || "Neles shop";
 brandEl.textContent = shopName;
 document.title = shopName;
 
 let products = [];
 let favorites = loadFavorites();
-let view = "all"; // all | favorites
+let view = "all"; // all | favorites | add
 let galleryProduct = null;
 let galleryPos = 0;
 let touchX = null;
@@ -89,10 +114,26 @@ function visibleProducts() {
   return products;
 }
 
+function setView(next) {
+  view = next;
+  const browsing = next === "all" || next === "favorites";
+  viewBrowse.hidden = !browsing;
+  viewAdd.hidden = next !== "add";
+  tabAll.classList.toggle("is-on", next === "all");
+  tabFav.classList.toggle("is-on", next === "favorites");
+  tabAdd.classList.toggle("is-on", next === "add");
+  if (browsing) renderGrid();
+  if (next === "add") {
+    refreshModeHint();
+    refreshList();
+  }
+  if (location.hash !== `#${next}`) {
+    history.replaceState(null, "", `#${next === "all" ? "shop" : next}`);
+  }
+}
+
 function updateFavUi() {
   favCountEl.textContent = String(favorites.size);
-  tabAll.classList.toggle("is-on", view === "all");
-  tabFav.classList.toggle("is-on", view === "favorites");
 }
 
 function renderGrid() {
@@ -242,26 +283,206 @@ function paintGallery() {
   });
 }
 
-tabAll.addEventListener("click", () => {
-  view = "all";
-  renderGrid();
+/* —— Add panel —— */
+function refreshModeHint() {
+  const mode = storageMode();
+  if (mode === "jsonbin") {
+    modeHint.textContent =
+      "Cloud sync on — picks appear for her after you save.";
+  } else if (mode === "jsonbin-readonly") {
+    modeHint.textContent =
+      "JSONBin Bin ID set but API key missing — can’t write yet.";
+  } else {
+    modeHint.textContent =
+      "Local mode: saves in this browser. For her phone, set JSONBin in config.js or download products.json and push.";
+  }
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+async function refreshList() {
+  listEl.innerHTML = "";
+  const sorted = [...products].sort((a, b) =>
+    String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+  );
+  for (const p of sorted) {
+    const row = document.createElement("div");
+    row.className = "list-item";
+    const img = document.createElement("img");
+    img.src = p.images?.[0] || "";
+    img.alt = "";
+    const text = document.createElement("div");
+    text.innerHTML = `<p class="tiny">${escapeHtml(
+      p.store || ""
+    )}</p><p>${escapeHtml(p.title || "")}</p><p>${escapeHtml(
+      p.price || ""
+    )}</p>`;
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "btn btn--ghost";
+    del.textContent = "Delete";
+    del.addEventListener("click", async () => {
+      products = products.filter((x) => x.id !== p.id);
+      try {
+        await saveProducts(products);
+        showToast("Deleted");
+        refreshList();
+        if (view !== "add") renderGrid();
+      } catch (err) {
+        console.error(err);
+        showToast("Delete failed");
+      }
+    });
+    row.append(img, text, del);
+    listEl.appendChild(row);
+  }
+}
+
+function paintPreview() {
+  const store = storeInput.value.trim();
+  const title = titleInput.value.trim();
+  const price = priceInput.value.trim();
+  const images = imagesInput.value
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (!store && !title && !images.length) {
+    preview.hidden = true;
+    return;
+  }
+  preview.hidden = false;
+  previewImg.src = images[0] || "";
+  previewStore.textContent = store || "STORE";
+  previewTitle.textContent = title || "Title";
+  previewPrice.textContent = price || "Price";
+}
+
+urlInput.addEventListener("input", () => {
+  const hint = storeHintForUrl(urlInput.value.trim());
+  if (hint.store && !storeInput.value.trim()) storeInput.value = hint.store;
+  if (hint.tip) {
+    fetchTip.hidden = false;
+    fetchTip.textContent = hint.tip;
+  }
 });
 
-tabFav.addEventListener("click", () => {
-  view = "favorites";
-  renderGrid();
+document.getElementById("btn-fetch").addEventListener("click", async () => {
+  const url = urlInput.value.trim();
+  if (!url) {
+    showToast("Paste a URL first");
+    return;
+  }
+  const btn = document.getElementById("btn-fetch");
+  btn.disabled = true;
+  btn.textContent = "Fetching…";
+  try {
+    const meta = await fetchLinkMeta(url);
+    if (meta.store) storeInput.value = meta.store.toUpperCase();
+    if (meta.title) titleInput.value = meta.title;
+    if (meta.price) priceInput.value = meta.price;
+    if (meta.images?.length) imagesInput.value = meta.images.join("\n");
+    if (meta.tip) {
+      fetchTip.hidden = false;
+      fetchTip.textContent = meta.tip;
+    } else {
+      fetchTip.hidden = true;
+    }
+    paintPreview();
+    showToast(
+      meta.images?.length
+        ? "Preview loaded — check store & price"
+        : "No image found — paste image URL"
+    );
+  } catch (err) {
+    console.error(err);
+    showToast("Fetch failed — fill fields manually");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Fetch from link";
+  }
 });
+
+for (const el of [storeInput, priceInput, titleInput, imagesInput]) {
+  el.addEventListener("input", paintPreview);
+}
+
+document.getElementById("btn-save").addEventListener("click", async () => {
+  const url = urlInput.value.trim();
+  const store = storeInput.value.trim();
+  const price = priceInput.value.trim();
+  const title = titleInput.value.trim();
+  const images = imagesInput.value
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (!url) {
+    showToast("URL required");
+    return;
+  }
+  if (!store || !price) {
+    showToast("Store name and price are required");
+    return;
+  }
+  if (!images.length) {
+    showToast("Add at least one image URL");
+    return;
+  }
+
+  const item = {
+    id: newId(),
+    url,
+    store,
+    title: title || store,
+    price,
+    images,
+    createdAt: new Date().toISOString(),
+  };
+
+  const btn = document.getElementById("btn-save");
+  btn.disabled = true;
+  try {
+    products = [item, ...products.filter((p) => p.url !== url)];
+    const mode = await saveProducts(products);
+    showToast(mode === "jsonbin" ? "Saved to cloud" : "Saved locally");
+    urlInput.value = "";
+    storeInput.value = "";
+    priceInput.value = "";
+    titleInput.value = "";
+    imagesInput.value = "";
+    preview.hidden = true;
+    fetchTip.hidden = true;
+    await refreshList();
+  } catch (err) {
+    console.error(err);
+    showToast("Save failed");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("btn-download").addEventListener("click", () => {
+  downloadProductsJson(products);
+  showToast("Downloaded products.json");
+});
+
+tabAll.addEventListener("click", () => setView("all"));
+tabFav.addEventListener("click", () => setView("favorites"));
+tabAdd.addEventListener("click", () => setView("add"));
 
 galleryFav.addEventListener("click", () => {
   if (!galleryProduct) return;
   toggleFavorite(galleryProduct.id);
   syncGalleryFav();
   updateFavUi();
-  if (view === "favorites") renderGrid();
-  else {
-    // refresh heart on the card currently in the grid
-    renderGrid();
-  }
+  if (view === "favorites" || view === "all") renderGrid();
 });
 
 document.getElementById("gallery-close").addEventListener("click", closeGallery);
@@ -314,12 +535,18 @@ async function init() {
     products = [...products].sort((a, b) =>
       String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
     );
-    renderGrid();
   } catch (err) {
     console.error(err);
     statusEl.hidden = false;
     statusEl.textContent = "Konnte Picks nicht laden.";
     showToast("Laden fehlgeschlagen");
+  }
+
+  const hash = (location.hash || "").replace("#", "");
+  if (hash === "add" || hash === "favorites" || hash === "fav") {
+    setView(hash === "fav" ? "favorites" : hash === "add" ? "add" : "favorites");
+  } else {
+    setView("all");
   }
 }
 

@@ -2,8 +2,7 @@
 
 A private little browse-only shop you can share. White Weekday-style grid, swipeable gallery, tap through to the real store.
 
-- **Shop:** `/` (or `index.html`)
-- **Add picks:** `/add.html` (password in `config.js`)
+- **Shop / Favoriten / + Add:** all on `/` (tabs)
 
 ## Quick start
 
@@ -11,8 +10,14 @@ A private little browse-only shop you can share. White Weekday-style grid, swipe
 cd pick-shop
 python3 -m http.server 8765
 # open http://localhost:8765
-# add page: http://localhost:8765/add.html  (password: picks)
+# add tab: http://localhost:8765/#add
 ```
+
+## Fashion shops & images
+
+Weekday, Bershka, Stradivarius, Pull&Bear, and Urban Outfitters **block** simple link previews (bot protection). Their photos live on CDNs (`public.assets.hmgroup.com`, `static.bershka.net`, `images.urbndata.com`, …) but the product page won’t hand them to a static site.
+
+**Workaround:** open the product → right‑click the photo → **Copy Image Address** → paste into Image URL(s) on the + Add tab. Store name is filled from the link when possible.
 
 ## Sync to her phone (JSONBin)
 

@@ -2,6 +2,30 @@ import { CONFIG } from "./config.js";
 
 const LOCAL_KEY = "pick-shop-products-v1";
 
+/** Known fashion hosts → store label + notes for the add UI */
+export const STORE_HINTS = {
+  "weekday.com": {
+    store: "WEEKDAY",
+    tip: "Weekday blocks auto-fetch. Right‑click the product photo → Copy Image Address (CDN: public.assets.hmgroup.com) and paste below.",
+  },
+  "bershka.com": {
+    store: "BERSHKA",
+    tip: "Bershka blocks auto-fetch. Right‑click photo → Copy Image Address (CDN: static.bershka.net) and paste below.",
+  },
+  "stradivarius.com": {
+    store: "STRADIVARIUS",
+    tip: "Stradivarius blocks auto-fetch. Right‑click photo → Copy Image Address and paste below.",
+  },
+  "pullandbear.com": {
+    store: "PULL&BEAR",
+    tip: "Pull&Bear blocks auto-fetch. Right‑click photo → Copy Image Address and paste below.",
+  },
+  "urbanoutfitters.com": {
+    store: "URBAN OUTFITTERS",
+    tip: "UO often blocks auto-fetch. Right‑click photo → Copy Image Address (CDN: images.urbndata.com) and paste below.",
+  },
+};
+
 function hasJsonBinRead() {
   return Boolean(CONFIG.jsonbinBinId);
 }
@@ -11,7 +35,11 @@ function hasJsonBinWrite() {
 }
 
 export function storageMode() {
-  return hasJsonBinWrite() ? "jsonbin" : hasJsonBinRead() ? "jsonbin-readonly" : "local";
+  return hasJsonBinWrite()
+    ? "jsonbin"
+    : hasJsonBinRead()
+      ? "jsonbin-readonly"
+      : "local";
 }
 
 async function readLocalFile() {
@@ -38,7 +66,6 @@ function writeBrowserLocal(products) {
 
 async function readJsonBin() {
   const headers = {};
-  // Public bins need no key; private bins need the master key (add page / testing).
   if (CONFIG.jsonbinApiKey) {
     headers["X-Master-Key"] = CONFIG.jsonbinApiKey;
   }
@@ -67,7 +94,6 @@ async function writeJsonBin(products) {
   if (!res.ok) throw new Error(`JSONBin write failed (${res.status})`);
 }
 
-/** Shop + add page: load products (newest first). */
 export async function loadProducts() {
   if (hasJsonBinRead()) {
     return await readJsonBin();
@@ -77,7 +103,6 @@ export async function loadProducts() {
   return await readLocalFile();
 }
 
-/** Add page only: save full list. */
 export async function saveProducts(products) {
   if (hasJsonBinWrite()) {
     await writeJsonBin(products);
@@ -99,68 +124,118 @@ export function downloadProductsJson(products) {
   URL.revokeObjectURL(url);
 }
 
+export function storeHintForUrl(url) {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+    for (const [domain, hint] of Object.entries(STORE_HINTS)) {
+      if (host === domain || host.endsWith(`.${domain}`)) return hint;
+    }
+    return {
+      store: host.split(".")[0].replace(/-/g, " ").toUpperCase(),
+      tip: "",
+    };
+  } catch {
+    return { store: "", tip: "" };
+  }
+}
+
 /**
- * Fetch Open Graph / meta preview for a product URL via Microlink.
+ * Try Open Graph via Microlink. Fashion shops often block this —
+ * caller should fall back to manual image paste.
  */
 export async function fetchLinkMeta(url) {
+  const hint = storeHintForUrl(url);
   const endpoint = `https://api.microlink.io?url=${encodeURIComponent(
     url
-  )}&meta=true&palette=false`;
-  const res = await fetch(endpoint);
-  if (!res.ok) throw new Error("Could not fetch link preview");
-  const json = await res.json();
-  if (json.status !== "success" || !json.data) {
-    throw new Error(json.message || "Preview failed");
-  }
-  const d = json.data;
-  const images = [];
-  if (d.image?.url) images.push(d.image.url);
-  if (Array.isArray(d.images)) {
-    for (const img of d.images) {
-      const u = typeof img === "string" ? img : img?.url;
-      if (u && !images.includes(u)) images.push(u);
-    }
-  }
-
-  let price = "";
-  const priceRaw =
-    d.price ||
-    d.product?.price ||
-    d.meta?.price ||
-    d.meta?.["product:price:amount"] ||
-    "";
-  const currency =
-    d.currency ||
-    d.meta?.["product:price:currency"] ||
-    d.meta?.currency ||
-    "";
-  if (priceRaw) {
-    price = currency
-      ? `${String(priceRaw).trim()} ${String(currency).trim()}`.trim()
-      : String(priceRaw).trim();
-  }
-
-  let store =
-    d.publisher ||
-    d.author ||
-    d.logo?.publisher ||
-    "";
-  if (!store) {
-    try {
-      store = new URL(url).hostname.replace(/^www\./, "");
-    } catch {
-      store = "";
-    }
-  }
-
-  return {
-    title: (d.title || "").trim(),
-    description: (d.description || "").trim(),
-    store: String(store).trim(),
-    price,
-    images,
+  )}&meta=true`;
+  let meta = {
+    title: "",
+    description: "",
+    store: hint.store || "",
+    price: "",
+    images: [],
     url,
+    tip: hint.tip || "",
+    blocked: false,
   };
+
+  try {
+    const res = await fetch(endpoint);
+    if (res.status === 429) {
+      meta.blocked = true;
+      meta.tip =
+        hint.tip ||
+        "Preview rate-limited. Paste store, price & image URL manually.";
+      return meta;
+    }
+    if (!res.ok) throw new Error(`preview ${res.status}`);
+    const json = await res.json();
+    if (json.status !== "success" || !json.data) {
+      meta.blocked = true;
+      meta.tip =
+        hint.tip ||
+        "Couldn’t read this shop page. Paste image URL manually (right‑click → Copy Image Address).";
+      return meta;
+    }
+    const d = json.data;
+    const images = [];
+    if (d.image?.url) images.push(d.image.url);
+    if (Array.isArray(d.images)) {
+      for (const img of d.images) {
+        const u = typeof img === "string" ? img : img?.url;
+        if (u && !images.includes(u)) images.push(u);
+      }
+    }
+
+    let price = "";
+    const priceRaw =
+      d.price ||
+      d.product?.price ||
+      d.meta?.price ||
+      d.meta?.["product:price:amount"] ||
+      "";
+    const currency =
+      d.currency ||
+      d.meta?.["product:price:currency"] ||
+      d.meta?.currency ||
+      "";
+    if (priceRaw) {
+      price = currency
+        ? `${String(priceRaw).trim()} ${String(currency).trim()}`.trim()
+        : String(priceRaw).trim();
+    }
+
+    let store =
+      hint.store ||
+      d.publisher ||
+      d.author ||
+      "";
+    if (!store) {
+      try {
+        store = new URL(url).hostname.replace(/^www\./, "");
+      } catch {
+        store = "";
+      }
+    }
+
+    meta = {
+      ...meta,
+      title: (d.title || "").trim(),
+      description: (d.description || "").trim(),
+      store: String(store).trim(),
+      price,
+      images,
+      tip: images.length ? "" : hint.tip,
+      blocked: !images.length && Boolean(hint.tip),
+    };
+    return meta;
+  } catch {
+    meta.blocked = true;
+    meta.tip =
+      hint.tip ||
+      "Couldn’t fetch preview. Fill store, price & paste image URL manually.";
+    return meta;
+  }
 }
 
 export function newId() {

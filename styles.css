@@ -451,33 +451,23 @@ a {
   background: var(--ink);
 }
 
-/* Add page */
-.add-page {
+/* Add panel (tab) */
+.add-panel {
+  margin-top: 1.25rem;
   max-width: 640px;
-  margin: 0 auto;
-  padding: 1.25rem var(--gutter) 3rem;
+  display: grid;
+  gap: 0.75rem;
 }
 
-.add-page h1 {
+.add-panel .lede {
   margin: 0 0 0.35rem;
-  font-size: 0.95rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.add-page .lede {
-  margin: 0 0 1.5rem;
   font-size: 0.85rem;
   color: var(--muted);
   line-height: 1.5;
 }
 
-.lock,
-.panel {
-  border: 1px solid var(--line);
-  padding: 1.1rem;
-  display: grid;
-  gap: 0.75rem;
+.add-panel[hidden] {
+  display: none !important;
 }
 
 label {
