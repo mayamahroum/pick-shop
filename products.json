@@ -276,7 +276,9 @@
       "images": [
         "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=800&q=80"
       ],
-      "createdAt": "2026-12-03T00:00:00.000Z"
+      "createdAt": "2026-12-03T00:00:00.000Z",
+      "trashed": true,
+      "trashedAt": "2026-12-03T17:35:17.552Z"
     }
   ]
 }
