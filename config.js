@@ -13,9 +13,9 @@
  */
 export const CONFIG = {
   shopName: "Neles shop",
-  /** Cloudflare Worker URL, e.g. "https://neles-shop-api.you.workers.dev" */
-  apiBase: "",
-  /** Optional public JSONBin id (read fallback) */
+  /** Cloudflare Worker URL (free KV-backed API) */
+  apiBase: "https://neles-shop-api.nelesmaya.workers.dev",
+  /** Optional public JSONBin id (unused when apiBase is set) */
   jsonbinBinId: "",
   /** Leave empty on the public site */
   jsonbinApiKey: "",

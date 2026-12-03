@@ -1,7 +1,7 @@
 // Keep in sync with ../config.js (no ES modules — Chrome SW is more reliable).
 const CONFIG = {
   /** Same Cloudflare Worker URL as config.js apiBase */
-  apiBase: "", // e.g. "https://neles-shop-api.you.workers.dev"
+  apiBase: "https://neles-shop-api.nelesmaya.workers.dev",
   jsonbinBinId: "",
   jsonbinApiKey: "",
 };

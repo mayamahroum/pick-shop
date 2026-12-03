@@ -136,10 +136,18 @@ function mergeByUrl(primary, secondary) {
 
 export async function loadProducts() {
   if (hasCloudApi()) {
-    return await readCloudProducts();
+    try {
+      return await readCloudProducts();
+    } catch {
+      // Cloud DNS/SSL may still be settling — fall through to helper/file.
+    }
   }
   if (hasJsonBinRead()) {
-    return await readJsonBin();
+    try {
+      return await readJsonBin();
+    } catch {
+      /* fall through */
+    }
   }
   // Prefer helper/file from heart extension, merge with browser local saves
   const helper = await readHelperProducts();
@@ -229,8 +237,13 @@ function isUnreachable(err) {
 
 async function mutateProduct(id, products, path, localApply) {
   if (hasCloudApi()) {
-    await postCloud(path, { id });
-    return { via: "cloud", products: null };
+    try {
+      await postCloud(path, { id });
+      return { via: "cloud", products: null };
+    } catch (err) {
+      // Cloud DNS/SSL still settling, etc. — try local helper next.
+      if (!isUnreachable(err)) throw err;
+    }
   }
   try {
     await postHelper(path, { id });
@@ -284,8 +297,12 @@ function applyLocalNote(products, id, note) {
 export async function setNoteById(id, note, products) {
   const payload = { id, note: String(note || "").trim() };
   if (hasCloudApi()) {
-    await postCloud("/note", payload);
-    return { via: "cloud", products: null };
+    try {
+      await postCloud("/note", payload);
+      return { via: "cloud", products: null };
+    } catch (err) {
+      if (!isUnreachable(err)) throw err;
+    }
   }
   try {
     await postHelper("/note", payload);

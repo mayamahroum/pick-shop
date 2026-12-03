@@ -1,6 +1,6 @@
 /**
  * Free Cloudflare Worker API for Neles shop.
- * Keeps the JSONBin Master Key off the public GitHub Pages site.
+ * Storage: Workers KV (no JSONBin needed).
  *
  * Routes:
  *   GET  /health
@@ -10,11 +10,12 @@
  *   POST /restore { id }
  *   POST /purge   { id }
  *   POST /note    { id, note }
+ *   PUT  /products  { products }   (seed / replace)
  */
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+  "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
@@ -30,29 +31,18 @@ function newId() {
 }
 
 async function readProducts(env) {
-  const res = await fetch(
-    `https://api.jsonbin.io/v3/b/${env.JSONBIN_BIN_ID}/latest`,
-    {
-      headers: { "X-Master-Key": env.JSONBIN_API_KEY },
-      cf: { cacheTtl: 0 },
-    }
-  );
-  if (!res.ok) throw new Error(`JSONBin read failed (${res.status})`);
-  const json = await res.json();
-  const record = json.record || json;
-  return Array.isArray(record.products) ? record.products : [];
+  const raw = await env.PRODUCTS.get("products");
+  if (!raw) return [];
+  try {
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data : Array.isArray(data.products) ? data.products : [];
+  } catch {
+    return [];
+  }
 }
 
 async function writeProducts(env, products) {
-  const res = await fetch(`https://api.jsonbin.io/v3/b/${env.JSONBIN_BIN_ID}`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Master-Key": env.JSONBIN_API_KEY,
-    },
-    body: JSON.stringify({ products }),
-  });
-  if (!res.ok) throw new Error(`JSONBin write failed (${res.status})`);
+  await env.PRODUCTS.put("products", JSON.stringify(products));
 }
 
 export default {
@@ -61,11 +51,8 @@ export default {
       return new Response(null, { status: 204, headers: cors });
     }
 
-    if (!env.JSONBIN_BIN_ID || !env.JSONBIN_API_KEY) {
-      return json(
-        { error: "Worker secrets missing (JSONBIN_BIN_ID / JSONBIN_API_KEY)" },
-        500
-      );
+    if (!env.PRODUCTS) {
+      return json({ error: "KV binding PRODUCTS missing" }, 500);
     }
 
     const url = new URL(request.url);
@@ -73,11 +60,18 @@ export default {
 
     try {
       if (path === "/health" && request.method === "GET") {
-        return json({ ok: true, cloud: true });
+        return json({ ok: true, cloud: true, store: "kv" });
       }
 
       if (path === "/products" && request.method === "GET") {
         return json({ products: await readProducts(env) });
+      }
+
+      if (path === "/products" && request.method === "PUT") {
+        const body = await request.json().catch(() => ({}));
+        const products = Array.isArray(body.products) ? body.products : [];
+        await writeProducts(env, products);
+        return json({ ok: true, count: products.length, via: "cloud" });
       }
 
       if (request.method !== "POST") {

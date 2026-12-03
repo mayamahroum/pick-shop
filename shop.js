@@ -663,17 +663,43 @@ function toastForWrite(result, okMsg) {
   }
 }
 
+function patchProductLocally(id, patch) {
+  const key = String(id);
+  products = products.map((p) =>
+    String(p.id) === key ? { ...p, ...patch } : p
+  );
+}
+
+function removeProductLocally(id) {
+  const key = String(id);
+  products = products.filter((p) => String(p.id) !== key);
+}
+
+function softRefreshInBackground() {
+  refreshProducts().catch(() => {
+    /* keep optimistic UI if network is slow */
+  });
+}
+
 async function handleTrash(id) {
   if (busy) return;
   busy = true;
   try {
     const result = await trashProductById(id, products);
-    await refreshProducts(result.products);
-    toastForWrite(result, "In Papierkorb");
+    if (Array.isArray(result.products)) {
+      products = result.products;
+    } else {
+      patchProductLocally(id, {
+        trashed: true,
+        trashedAt: new Date().toISOString(),
+      });
+    }
     if (galleryProduct && String(galleryProduct.id) === String(id)) {
       closeGallery();
     }
     renderGrid();
+    toastForWrite(result, "In Papierkorb");
+    softRefreshInBackground();
   } catch (err) {
     console.error(err);
     showToast("Löschen fehlgeschlagen");
@@ -687,14 +713,24 @@ async function handleRestore(id) {
   busy = true;
   try {
     const result = await restoreProductById(id, products);
-    await refreshProducts(result.products);
-    toastForWrite(result, "Wiederhergestellt");
+    if (Array.isArray(result.products)) {
+      products = result.products;
+    } else {
+      const key = String(id);
+      products = products.map((p) => {
+        if (String(p.id) !== key) return p;
+        const { trashed, trashedAt, ...rest } = p;
+        return rest;
+      });
+    }
     if (galleryProduct && String(galleryProduct.id) === String(id)) {
       galleryProduct = products.find((p) => String(p.id) === String(id)) || null;
       if (galleryProduct) syncGalleryTrash();
       else closeGallery();
     }
     renderGrid();
+    toastForWrite(result, "Wiederhergestellt");
+    softRefreshInBackground();
   } catch (err) {
     console.error(err);
     showToast("Wiederherstellen fehlgeschlagen");
@@ -711,14 +747,19 @@ async function handlePurge(id) {
   busy = true;
   try {
     const result = await purgeProductById(id, products);
-    await refreshProducts(result.products);
+    if (Array.isArray(result.products)) {
+      products = result.products;
+    } else {
+      removeProductLocally(id);
+    }
     favorites.delete(String(id));
     saveFavorites();
-    toastForWrite(result, "Endgültig gelöscht");
     if (galleryProduct && String(galleryProduct.id) === String(id)) {
       closeGallery();
     }
     renderGrid();
+    toastForWrite(result, "Endgültig gelöscht");
+    softRefreshInBackground();
   } catch (err) {
     console.error(err);
     showToast("Löschen fehlgeschlagen");
@@ -745,20 +786,33 @@ function closeNoteModal() {
 async function saveNote(nextNote) {
   if (busy || noteProductId == null) return;
   busy = true;
+  const id = noteProductId;
   try {
-    const result = await setNoteById(noteProductId, nextNote, products);
-    await refreshProducts(result.products);
-    if (galleryProduct && String(galleryProduct.id) === String(noteProductId)) {
+    const result = await setNoteById(id, nextNote, products);
+    const cleaned = String(nextNote || "").trim();
+    if (Array.isArray(result.products)) {
+      products = result.products;
+    } else if (cleaned) {
+      patchProductLocally(id, {
+        note: cleaned,
+        noteAt: new Date().toISOString(),
+      });
+    } else {
+      const key = String(id);
+      products = products.map((p) => {
+        if (String(p.id) !== key) return p;
+        const { note, noteAt, ...rest } = p;
+        return rest;
+      });
+    }
+    if (galleryProduct && String(galleryProduct.id) === String(id)) {
       galleryProduct =
-        products.find((p) => String(p.id) === String(noteProductId)) ||
-        galleryProduct;
+        products.find((p) => String(p.id) === String(id)) || galleryProduct;
     }
     closeNoteModal();
-    toastForWrite(
-      result,
-      String(nextNote || "").trim() ? "Notiz gespeichert" : "Notiz gelöscht"
-    );
     renderGrid();
+    toastForWrite(result, cleaned ? "Notiz gespeichert" : "Notiz gelöscht");
+    softRefreshInBackground();
   } catch (err) {
     console.error(err);
     showToast("Notiz speichern fehlgeschlagen");
