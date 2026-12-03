@@ -11,7 +11,9 @@
         "https://static.oysho.net/assets/public/890a/ae76/14404a519a28/88e60925bf2c/37581348447-a1/37581348447-a1.jpg?ts=1794838404686&w=2021&f=auto",
         "https://static.oysho.net/assets/public/c644/d563/435645748736/f95f0df18ae0/37581348447-a2/37581348447-a2.jpg?ts=1794838405318&w=2021&f=auto"
       ],
-      "createdAt": "2026-12-03T17:36:46.250Z"
+      "createdAt": "2026-12-03T17:36:46.250Z",
+      "trashed": true,
+      "trashedAt": "2026-12-03T17:36:51.536Z"
     },
     {
       "id": "p_mx7u6erk_9zfdxs",
