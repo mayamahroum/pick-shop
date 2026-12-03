@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Neles shop",
+  "description": "Heart a product page to save it into Neles shop.",
+  "version": "1.0.0",
+  "action": {
+    "default_title": "Save to Neles shop",
+    "default_icon": {
+      "16": "icons/heart16.png",
+      "32": "icons/heart32.png",
+      "48": "icons/heart48.png",
+      "128": "icons/heart128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/heart16.png",
+    "32": "icons/heart32.png",
+    "48": "icons/heart48.png",
+    "128": "icons/heart128.png"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["activeTab", "scripting", "notifications"],
+  "host_permissions": [
+    "http://127.0.0.1:8767/*",
+    "http://localhost:8767/*",
+    "https://api.jsonbin.io/*"
+  ]
+}

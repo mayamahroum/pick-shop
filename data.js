@@ -94,13 +94,42 @@ async function writeJsonBin(products) {
   if (!res.ok) throw new Error(`JSONBin write failed (${res.status})`);
 }
 
+async function readHelperProducts() {
+  try {
+    const res = await fetch("http://127.0.0.1:8767/products", {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return Array.isArray(data.products) ? data.products : null;
+  } catch {
+    return null;
+  }
+}
+
+function mergeByUrl(primary, secondary) {
+  const map = new Map();
+  for (const p of [...secondary, ...primary]) {
+    if (!p?.url) continue;
+    map.set(p.url, p);
+  }
+  return [...map.values()].sort((a, b) =>
+    String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+  );
+}
+
 export async function loadProducts() {
   if (hasJsonBinRead()) {
     return await readJsonBin();
   }
-  const local = readBrowserLocal();
-  if (local && local.length) return local;
-  return await readLocalFile();
+  // Prefer helper/file from heart extension, merge with browser local saves
+  const helper = await readHelperProducts();
+  const file = helper || (await readLocalFile().catch(() => []));
+  const local = readBrowserLocal() || [];
+  if (!file.length && !local.length) return [];
+  if (!local.length) return file;
+  if (!file.length) return local;
+  return mergeByUrl(file, local);
 }
 
 export async function saveProducts(products) {
@@ -110,6 +139,124 @@ export async function saveProducts(products) {
   }
   writeBrowserLocal(products);
   return "local";
+}
+
+const HELPER = "http://127.0.0.1:8767";
+
+async function postHelper(path, body) {
+  const res = await fetch(`${HELPER}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Helper ${res.status}`);
+  return data;
+}
+
+function applyLocalTrash(products, id) {
+  const key = String(id);
+  let found = false;
+  const next = products.map((p) => {
+    if (String(p.id) !== key) return p;
+    found = true;
+    return {
+      ...p,
+      trashed: true,
+      trashedAt: new Date().toISOString(),
+    };
+  });
+  if (!found) throw new Error("not found");
+  return next;
+}
+
+function applyLocalRestore(products, id) {
+  const key = String(id);
+  let found = false;
+  const next = products.map((p) => {
+    if (String(p.id) !== key) return p;
+    found = true;
+    const { trashed, trashedAt, ...rest } = p;
+    return rest;
+  });
+  if (!found) throw new Error("not found");
+  return next;
+}
+
+function applyLocalPurge(products, id) {
+  const key = String(id);
+  const next = products.filter((p) => String(p.id) !== key);
+  if (next.length === products.length) throw new Error("not found");
+  return next;
+}
+
+async function mutateProduct(id, products, path, localApply) {
+  try {
+    await postHelper(path, { id });
+    return { via: "helper", products: null };
+  } catch (err) {
+    // Helper down or product only in browser storage — fall back locally.
+    if (!(err instanceof TypeError) && !/Failed to fetch|NetworkError|not found/i.test(String(err.message || err))) {
+      throw err;
+    }
+  }
+  const next = localApply(products, id);
+  await saveProducts(next);
+  return { via: storageMode(), products: next };
+}
+
+/** Soft-delete into Papierkorb. */
+export function trashProductById(id, products) {
+  return mutateProduct(id, products, "/trash", applyLocalTrash);
+}
+
+/** Restore from Papierkorb. */
+export function restoreProductById(id, products) {
+  return mutateProduct(id, products, "/restore", applyLocalRestore);
+}
+
+/** Permanently delete from Papierkorb. */
+export function purgeProductById(id, products) {
+  return mutateProduct(id, products, "/purge", applyLocalPurge);
+}
+
+function applyLocalNote(products, id, note) {
+  const key = String(id);
+  const cleaned = String(note || "").trim();
+  let found = false;
+  const next = products.map((p) => {
+    if (String(p.id) !== key) return p;
+    found = true;
+    if (cleaned) {
+      return {
+        ...p,
+        note: cleaned,
+        noteAt: new Date().toISOString(),
+      };
+    }
+    const { note: _n, noteAt: _a, ...rest } = p;
+    return rest;
+  });
+  if (!found) throw new Error("not found");
+  return next;
+}
+
+/** Save or clear a product note. */
+export async function setNoteById(id, note, products) {
+  try {
+    await postHelper("/note", { id, note: String(note || "").trim() });
+    return { via: "helper", products: null };
+  } catch (err) {
+    if (
+      !(err instanceof TypeError) &&
+      !/Failed to fetch|NetworkError|not found/i.test(String(err.message || err))
+    ) {
+      throw err;
+    }
+  }
+  const next = applyLocalNote(products, id, note);
+  await saveProducts(next);
+  return { via: storageMode(), products: next };
 }
 
 export function downloadProductsJson(products) {
@@ -240,4 +387,256 @@ export async function fetchLinkMeta(url) {
 
 export function newId() {
   return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Prefer a large Weekday / H&M asset URL. */
+function upgradeImageUrl(raw) {
+  try {
+    const u = new URL(raw.replace(/&amp;/g, "&"));
+    const host = u.hostname.replace(/^www\./, "");
+    if (
+      host === "media.weekday.com" ||
+      host === "public.assets.hmgroup.com" ||
+      host.endsWith(".hmgroup.com")
+    ) {
+      u.searchParams.set("imwidth", "1600");
+      return u.toString();
+    }
+    // strip tiny thumb query sizes when possible
+    if (host.includes("urbndata.com")) {
+      u.searchParams.set("wid", "1200");
+      u.searchParams.set("qlt", "80");
+      u.searchParams.set("fmt", "jpg");
+    }
+    return u.toString();
+  } catch {
+    return raw;
+  }
+}
+
+function isProductCdn(url) {
+  const u = url.toLowerCase();
+  return (
+    u.includes("media.weekday.com") ||
+    u.includes("public.assets.hmgroup.com") ||
+    u.includes("static.bershka.net") ||
+    u.includes("static.stradivarius.net") ||
+    u.includes("static.pullandbear.net") ||
+    u.includes("images.urbndata.com") ||
+    u.includes("lp.weekday.com")
+  );
+}
+
+/** True product photos — skip logos, icons, payment marks, etc. */
+function isLikelyProductImage(url) {
+  const u = url.toLowerCase();
+
+  // always drop UI / brand chrome
+  if (
+    /favicon|sprite|logo|icon|wordmark|badge|payment|visa|mastercard|paypal|apple-pay|svg(\?|$)|\/flags?\//i.test(
+      u
+    )
+  ) {
+    return false;
+  }
+
+  // Weekday / H&M Group: gallery shots look like
+  // media.weekday.com/assets/003/ab/cd/<longhash>_xxl-1.jpg
+  if (
+    u.includes("media.weekday.com") ||
+    u.includes("public.assets.hmgroup.com") ||
+    u.includes("hmgroup.com")
+  ) {
+    return /\/assets\/\d{3}\/[a-f0-9]{2}\/[a-f0-9]{2}\/[a-f0-9]{16,}.*(?:_xxl|_xl|_l)/i.test(
+      u
+    );
+  }
+
+  // Inditex: photos2/...jpg or assets/public/...jpg product frames
+  if (
+    u.includes("static.bershka.net") ||
+    u.includes("static.stradivarius.net") ||
+    u.includes("static.pullandbear.net")
+  ) {
+    return /\/(?:photos2|assets\/public)\//i.test(u) && /\.jpe?g(\?|$)/i.test(u);
+  }
+
+  // Urban Outfitters Scene7-style product ids
+  if (u.includes("images.urbndata.com")) {
+    return /\/is\/image\/urbanoutfitters\//i.test(u);
+  }
+
+  return /\.(jpe?g|webp)(\?|$)/i.test(u);
+}
+
+function cleanImgUrl(raw) {
+  if (!raw) return "";
+  let cleaned = String(raw).trim().replace(/&amp;/g, "&").split(/\s+/)[0];
+  if (!/^https?:\/\//i.test(cleaned)) return "";
+  if (!isProductCdn(cleaned)) return "";
+  if (!isLikelyProductImage(cleaned)) return "";
+  return upgradeImageUrl(cleaned);
+}
+
+function imageKey(url) {
+  try {
+    const u = new URL(url);
+    u.search = "";
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
+/** Prefer the PDP main gallery block so related products don’t leak in. */
+function galleryHtmlSlice(text) {
+  const patterns = [
+    /data-testid=["']main-gallery["'][\s\S]{0,120000?}(?=data-testid=["']|<\/main>|$)/i,
+    /class=["'][^"']*mySwiper(?!Thumbs)[^"']*["'][\s\S]{0,120000?}(?=class=["'][^"']*mySwiperThumbs|<\/section>|$)/i,
+    /swiper-horizontal[\s\S]{0,80000?}(?=swiper-vertical|related|recommendation|$)/i,
+  ];
+  for (const re of patterns) {
+    const m = text.match(re);
+    if (m && m[0].length > 200) return m[0];
+  }
+  return text;
+}
+
+function parseImgTags(text) {
+  const items = [];
+  const imgRe = /<img\b[^>]*>/gi;
+  let m;
+  while ((m = imgRe.exec(text))) {
+    const tag = m[0];
+    const alt = (tag.match(/\balt=["']([^"']*)["']/i) || [])[1] || "";
+    const src = (tag.match(/\bsrc=["']([^"']+)["']/i) || [])[1] || "";
+    const srcset = (tag.match(/\bsrcset=["']([^"']+)["']/i) || [])[1] || "";
+    const candidates = [];
+    if (src) candidates.push(src);
+    if (srcset) {
+      for (const part of srcset.split(",")) {
+        candidates.push(part.trim().split(/\s+/)[0]);
+      }
+    }
+    let url = "";
+    for (const c of candidates) {
+      url = cleanImgUrl(c);
+      if (url) break;
+    }
+    if (!url) continue;
+
+    const altFull = alt.trim();
+    const indexMatch = altFull.match(/\s-\s(\d+)\s*$/);
+    const index = indexMatch ? Number(indexMatch[1]) : null;
+    const baseAlt = altFull
+      .replace(/\s*-\s*\d+\s*$/, "")
+      .replace(/\s*\|.*$/, "")
+      .trim();
+
+    items.push({ url, alt: baseAlt, index, altFull });
+  }
+  return items;
+}
+
+/**
+ * Parse gallery HTML / copied DOM (e.g. Weekday Swiper) for product images.
+ * Uses the main gallery when possible and groups by product alt so
+ * “related” tiles on a full page paste don’t pollute the set.
+ */
+export function extractGalleryFromPaste(text) {
+  const brandOnly =
+    /^(weekday|bershka|stradivarius|pull\s*&?\s*bear|urban\s*outfitters|hm|h&m)$/i;
+
+  const slice = galleryHtmlSlice(text);
+  let items = parseImgTags(slice);
+  // fallback: whole document if slice found nothing useful
+  if (items.length < 2) items = parseImgTags(text);
+
+  // group by product alt (Weekday: "Schwarz - Boxy Longsleeve…")
+  const groups = new Map();
+  for (const item of items) {
+    const key =
+      item.alt && item.alt.length >= 6 && !brandOnly.test(item.alt)
+        ? item.alt
+        : "__noalt__";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+
+  let chosenKey = "__noalt__";
+  let bestCount = -1;
+  for (const [key, list] of groups) {
+    if (key === "__noalt__") continue;
+    // unique urls in group
+    const n = new Set(list.map((i) => imageKey(i.url))).size;
+    if (n > bestCount) {
+      bestCount = n;
+      chosenKey = key;
+    }
+  }
+  // if main-gallery slice exists, prefer first non-brand alt in that slice
+  if (slice !== text) {
+    const first = items.find(
+      (i) => i.alt && i.alt.length >= 6 && !brandOnly.test(i.alt)
+    );
+    if (first) chosenKey = first.alt;
+  }
+
+  let chosen = groups.get(chosenKey) || items;
+  if ((!chosen || !chosen.length) && groups.has("__noalt__")) {
+    chosen = groups.get("__noalt__");
+  }
+
+  // sort by gallery index when present (0,1,2…)
+  chosen = [...chosen].sort((a, b) => {
+    if (a.index != null && b.index != null) return a.index - b.index;
+    if (a.index != null) return -1;
+    if (b.index != null) return 1;
+    return 0;
+  });
+
+  const images = [];
+  const seen = new Set();
+  for (const item of chosen) {
+    const key = imageKey(item.url);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    images.push(item.url);
+  }
+
+  let title = chosenKey !== "__noalt__" ? chosenKey : "";
+  if (!title) {
+    const titleTag = text.match(/<title[^>]*>([^<]+)<\/title>/i);
+    if (titleTag) {
+      title = titleTag[1]
+        .replace(/\s*\|.*$/, "")
+        .replace(/\s*-\s*Weekday.*$/i, "")
+        .trim();
+      if (brandOnly.test(title)) title = "";
+    }
+  }
+
+  // price heuristics in page HTML / JSON-LD
+  let price = "";
+  const pricePatterns = [
+    /"price"\s*:\s*"?(€?\s*\d+[.,]\d{2})"?/i,
+    /"price"\s*:\s*(\d+[.,]\d{2})/i,
+    /itemprop=["']price["'][^>]*content=["']([^"']+)["']/i,
+    /content=["']([^"']+)["'][^>]*itemprop=["']price["']/i,
+    /(\d+[.,]\d{2})\s*€/,
+    /€\s*(\d+[.,]\d{2})/,
+    /(\d+[.,]\d{2})\s*EUR/i,
+  ];
+  for (const re of pricePatterns) {
+    const pm = text.match(re);
+    if (pm) {
+      const val = (pm[1] || "").replace(",", ".").replace(/[^\d.]/g, "");
+      if (val) {
+        price = `${val} EUR`;
+        break;
+      }
+    }
+  }
+
+  return { images, title, price };
 }

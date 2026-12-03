@@ -1,13 +1,18 @@
 import { CONFIG } from "./config.js";
 import {
-  downloadProductsJson,
-  fetchLinkMeta,
   loadProducts,
-  newId,
-  saveProducts,
-  storageMode,
-  storeHintForUrl,
+  trashProductById,
+  restoreProductById,
+  purgeProductById,
+  setNoteById,
 } from "./data.js";
+import {
+  loadInspo,
+  addInspoItem,
+  deleteInspoItem,
+  blobToInspoDataUrl,
+  inspoSrc,
+} from "./inspo-data.js";
 
 const FAV_KEY = "neles-shop-favorites-v1";
 
@@ -16,11 +21,23 @@ const statusEl = document.getElementById("shop-status");
 const countEl = document.getElementById("shop-count");
 const brandEl = document.getElementById("shop-brand");
 const favCountEl = document.getElementById("fav-count");
-const viewBrowse = document.getElementById("view-browse");
-const viewAdd = document.getElementById("view-add");
+const trashCountEl = document.getElementById("trash-count");
+const inspoCountEl = document.getElementById("inspo-count");
 const tabAll = document.getElementById("tab-all");
 const tabFav = document.getElementById("tab-fav");
-const tabAdd = document.getElementById("tab-add");
+const tabInspo = document.getElementById("tab-inspo");
+const tabTrash = document.getElementById("tab-trash");
+const sortSelect = document.getElementById("sort-select");
+const storeFilter = document.getElementById("store-filter");
+const shopFilters = document.getElementById("shop-filters");
+const viewBrowse = document.getElementById("view-browse");
+const viewInspo = document.getElementById("view-inspo");
+const inspoStage = document.getElementById("inspo-stage");
+const inspoTrack = document.getElementById("inspo-track");
+const inspoEmpty = document.getElementById("inspo-empty");
+const inspoAdd = document.getElementById("inspo-add");
+const inspoDelete = document.getElementById("inspo-delete");
+const inspoFile = document.getElementById("inspo-file");
 const toast = document.getElementById("toast");
 
 const gallery = document.getElementById("gallery");
@@ -33,32 +50,35 @@ const galleryPrice = document.getElementById("gallery-price");
 const galleryCta = document.getElementById("gallery-cta");
 const galleryFav = document.getElementById("gallery-fav");
 const galleryFavLabel = document.getElementById("gallery-fav-label");
+const galleryTrash = document.getElementById("gallery-trash");
+const galleryTrashLabel = document.getElementById("gallery-trash-label");
+const galleryPurge = document.getElementById("gallery-purge");
 const galleryStage = document.getElementById("gallery-stage");
-
-const modeHint = document.getElementById("mode-hint");
-const fetchTip = document.getElementById("fetch-tip");
-const urlInput = document.getElementById("url");
-const storeInput = document.getElementById("store");
-const priceInput = document.getElementById("price");
-const titleInput = document.getElementById("title");
-const imagesInput = document.getElementById("images");
-const preview = document.getElementById("preview");
-const previewImg = document.getElementById("preview-img");
-const previewStore = document.getElementById("preview-store");
-const previewTitle = document.getElementById("preview-title");
-const previewPrice = document.getElementById("preview-price");
-const listEl = document.getElementById("list");
+const noteModal = document.getElementById("note-modal");
+const noteItem = document.getElementById("note-item");
+const noteText = document.getElementById("note-text");
+const noteClose = document.getElementById("note-close");
+const noteClear = document.getElementById("note-clear");
+const noteSave = document.getElementById("note-save");
 
 const shopName = CONFIG.shopName || "Neles shop";
 brandEl.textContent = shopName;
 document.title = shopName;
 
 let products = [];
+let inspoItems = [];
 let favorites = loadFavorites();
-let view = "all"; // all | favorites | add
+let view = "all"; // all | favorites | trash | inspo
+let sortBy = "date-desc";
+let storeBy = "";
 let galleryProduct = null;
 let galleryPos = 0;
 let touchX = null;
+let busy = false;
+let noteProductId = null;
+let inspoPos = 0;
+let inspoDragX = null;
+let inspoDragDX = 0;
 
 function loadFavorites() {
   try {
@@ -83,10 +103,40 @@ function showToast(msg) {
   }, 2200);
 }
 
-function heartSvg() {
-  return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
-    <path d="M12 20s-7-4.4-9.5-8.2C.7 8.7 2.2 5.5 5.4 5.1c1.8-.2 3.5.7 4.6 2.1 1.1-1.4 2.8-2.3 4.6-2.1 3.2.4 4.7 3.6 2.9 6.7C19 15.6 12 20 12 20z"/>
-  </svg>`;
+function heartIcon(on) {
+  return on
+    ? `<i class="fa-solid fa-heart" aria-hidden="true"></i>`
+    : `<i class="fa-regular fa-heart" aria-hidden="true"></i>`;
+}
+
+function trashIcon() {
+  return `<i class="fa-regular fa-trash-can" aria-hidden="true"></i>`;
+}
+
+function restoreIcon() {
+  return `<i class="fa-solid fa-rotate-left" aria-hidden="true"></i>`;
+}
+
+function purgeIcon() {
+  return `<i class="fa-solid fa-trash-can" aria-hidden="true"></i>`;
+}
+
+function noteIcon(hasNote) {
+  return hasNote
+    ? `<i class="fa-solid fa-comment" aria-hidden="true"></i>`
+    : `<i class="fa-regular fa-comment" aria-hidden="true"></i>`;
+}
+
+function productNote(p) {
+  return String(p?.note || "").trim();
+}
+
+function hasNote(p) {
+  return Boolean(productNote(p));
+}
+
+function isTrashed(p) {
+  return Boolean(p?.trashed);
 }
 
 function isFav(id) {
@@ -107,54 +157,159 @@ function toggleFavorite(id) {
   return true;
 }
 
-function visibleProducts() {
+function activeProducts() {
+  return products.filter((p) => !isTrashed(p));
+}
+
+function trashedProducts() {
+  return products.filter((p) => isTrashed(p));
+}
+
+function priceValue(p) {
+  const raw = String(p?.price || "")
+    .replace(/\s/g, "")
+    .replace(",", ".");
+  const m = raw.match(/(\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) : Number.POSITIVE_INFINITY;
+}
+
+function storeName(p) {
+  return String(p?.store || "").trim().toUpperCase() || "STORE";
+}
+
+function uniqueStores(list) {
+  return [...new Set(list.map(storeName))].sort((a, b) =>
+    a.localeCompare(b, "de")
+  );
+}
+
+function sortProducts(list) {
+  const next = [...list];
+  next.sort((a, b) => {
+    if (sortBy === "date-asc") {
+      return String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
+    }
+    if (sortBy === "price-asc") {
+      const d = priceValue(a) - priceValue(b);
+      if (d !== 0) return d;
+    } else if (sortBy === "price-desc") {
+      const d = priceValue(b) - priceValue(a);
+      if (d !== 0) return d;
+    } else if (sortBy === "store-asc") {
+      const d = storeName(a).localeCompare(storeName(b), "de");
+      if (d !== 0) return d;
+    } else {
+      // date-desc default
+      const d = String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+      if (d !== 0) return d;
+    }
+    return String(a.title || "").localeCompare(String(b.title || ""), "de");
+  });
+  return next;
+}
+
+function filterByStore(list) {
+  if (!storeBy) return list;
+  return list.filter((p) => storeName(p) === storeBy);
+}
+
+function baseViewProducts() {
   if (view === "favorites") {
-    return products.filter((p) => isFav(p.id));
+    return activeProducts().filter((p) => isFav(p.id));
   }
-  return products;
+  if (view === "trash") {
+    return trashedProducts();
+  }
+  return activeProducts();
+}
+
+function visibleProducts() {
+  return sortProducts(filterByStore(baseViewProducts()));
+}
+
+function syncStoreFilterOptions() {
+  const stores = uniqueStores(baseViewProducts());
+  const prev = storeBy;
+  storeFilter.innerHTML = "";
+  const all = document.createElement("option");
+  all.value = "";
+  all.textContent = "Alle Stores";
+  storeFilter.appendChild(all);
+  for (const store of stores) {
+    const opt = document.createElement("option");
+    opt.value = store;
+    opt.textContent = store;
+    storeFilter.appendChild(opt);
+  }
+  storeBy = prev && stores.includes(prev) ? prev : "";
+  storeFilter.value = storeBy;
 }
 
 function setView(next) {
   view = next;
-  const browsing = next === "all" || next === "favorites";
-  viewBrowse.hidden = !browsing;
-  viewAdd.hidden = next !== "add";
   tabAll.classList.toggle("is-on", next === "all");
   tabFav.classList.toggle("is-on", next === "favorites");
-  tabAdd.classList.toggle("is-on", next === "add");
-  if (browsing) renderGrid();
-  if (next === "add") {
-    refreshModeHint();
-    refreshList();
+  tabInspo.classList.toggle("is-on", next === "inspo");
+  tabTrash.classList.toggle("is-on", next === "trash");
+
+  const inspoMode = next === "inspo";
+  shopFilters.hidden = inspoMode;
+  viewBrowse.hidden = inspoMode;
+  viewInspo.hidden = !inspoMode;
+
+  if (inspoMode) {
+    renderInspo();
+  } else {
+    renderGrid();
   }
-  if (location.hash !== `#${next}`) {
-    history.replaceState(null, "", `#${next === "all" ? "shop" : next}`);
+
+  const hash =
+    next === "favorites"
+      ? "favorites"
+      : next === "trash"
+        ? "trash"
+        : next === "inspo"
+          ? "inspo"
+          : "shop";
+  if (location.hash.replace("#", "") !== hash) {
+    history.replaceState(null, "", `#${hash}`);
   }
 }
 
-function updateFavUi() {
-  favCountEl.textContent = String(favorites.size);
+function updateCounts() {
+  favCountEl.textContent = String(
+    activeProducts().filter((p) => isFav(p.id)).length
+  );
+  trashCountEl.textContent = String(trashedProducts().length);
+  inspoCountEl.textContent = String(inspoItems.length);
+}
+
+function emptyMessage() {
+  if (storeBy && !filterByStore(baseViewProducts()).length) {
+    return `Keine Artikel bei ${storeBy}.`;
+  }
+  if (view === "favorites") return "Noch keine Favoriten — tippe aufs Herz.";
+  if (view === "trash") return "Papierkorb ist leer.";
+  return "Noch keine Picks.";
 }
 
 function renderGrid() {
-  updateFavUi();
+  updateCounts();
+  syncStoreFilterOptions();
   const list = visibleProducts();
   countEl.textContent = `${list.length} Artikel`;
   grid.innerHTML = "";
 
   if (!products.length) {
     statusEl.hidden = false;
-    statusEl.textContent = "Noch keine Picks — bald mehr.";
+    statusEl.textContent = "Noch keine Picks — heart something with the extension.";
     grid.hidden = true;
     return;
   }
 
   if (!list.length) {
     statusEl.hidden = false;
-    statusEl.textContent =
-      view === "favorites"
-        ? "Noch keine Favoriten — tippe aufs Herz."
-        : "Noch keine Picks — bald mehr.";
+    statusEl.textContent = emptyMessage();
     grid.hidden = true;
     return;
   }
@@ -178,22 +333,82 @@ function renderGrid() {
     img.loading = "lazy";
     media.appendChild(img);
 
-    const heart = document.createElement("button");
-    heart.type = "button";
-    heart.className = "card__heart" + (isFav(p.id) ? " is-on" : "");
-    heart.setAttribute("aria-label", "Favorisieren");
-    heart.setAttribute("aria-pressed", isFav(p.id) ? "true" : "false");
-    heart.innerHTML = heartSvg();
-    heart.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const on = toggleFavorite(p.id);
-      heart.classList.toggle("is-on", on);
-      heart.setAttribute("aria-pressed", on ? "true" : "false");
-      updateFavUi();
-      if (view === "favorites" && !on) renderGrid();
-      syncGalleryFav();
-    });
-    media.appendChild(heart);
+    if (view === "trash") {
+      const actions = document.createElement("div");
+      actions.className = "card__actions";
+
+      const restore = document.createElement("button");
+      restore.type = "button";
+      restore.className = "card__icon-btn";
+      restore.setAttribute("aria-label", "Wiederherstellen");
+      restore.innerHTML = restoreIcon();
+      restore.addEventListener("click", (e) => {
+        e.stopPropagation();
+        handleRestore(p.id);
+      });
+
+      const purge = document.createElement("button");
+      purge.type = "button";
+      purge.className = "card__icon-btn card__icon-btn--danger";
+      purge.setAttribute("aria-label", "Endgültig löschen");
+      purge.innerHTML = purgeIcon();
+      purge.addEventListener("click", (e) => {
+        e.stopPropagation();
+        handlePurge(p.id);
+      });
+
+      actions.append(restore, purge);
+      media.appendChild(actions);
+    } else {
+      const heart = document.createElement("button");
+      heart.type = "button";
+      heart.className = "card__heart" + (isFav(p.id) ? " is-on" : "");
+      heart.setAttribute("aria-label", "Favorisieren");
+      heart.setAttribute("aria-pressed", isFav(p.id) ? "true" : "false");
+      heart.innerHTML = heartIcon(isFav(p.id));
+      heart.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const on = toggleFavorite(p.id);
+        heart.classList.toggle("is-on", on);
+        heart.setAttribute("aria-pressed", on ? "true" : "false");
+        heart.innerHTML = heartIcon(on);
+        updateCounts();
+        if (view === "favorites" && !on) renderGrid();
+        syncGalleryFav();
+      });
+      media.appendChild(heart);
+
+      const trash = document.createElement("button");
+      trash.type = "button";
+      trash.className = "card__trash";
+      trash.setAttribute("aria-label", "In Papierkorb");
+      trash.innerHTML = trashIcon();
+      trash.addEventListener("click", (e) => {
+        e.stopPropagation();
+        handleTrash(p.id);
+      });
+      media.appendChild(trash);
+
+      const noteBtn = document.createElement("button");
+      noteBtn.type = "button";
+      noteBtn.className = "card__note" + (hasNote(p) ? " has-note" : "");
+      noteBtn.setAttribute(
+        "aria-label",
+        hasNote(p) ? "Notiz bearbeiten" : "Notiz hinzufügen"
+      );
+      noteBtn.innerHTML = noteIcon(hasNote(p));
+      if (hasNote(p)) {
+        const dot = document.createElement("span");
+        dot.className = "card__note-dot";
+        dot.setAttribute("aria-hidden", "true");
+        noteBtn.appendChild(dot);
+      }
+      noteBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openNoteModal(p);
+      });
+      media.appendChild(noteBtn);
+    }
 
     const store = document.createElement("p");
     store.className = "card__store";
@@ -224,6 +439,25 @@ function syncGalleryFav() {
   galleryFav.classList.toggle("is-on", on);
   galleryFav.setAttribute("aria-pressed", on ? "true" : "false");
   galleryFavLabel.textContent = on ? "Favorisiert" : "Favorisieren";
+  const icon = galleryFav.querySelector(".gallery__fav-icon");
+  if (icon) icon.innerHTML = heartIcon(on);
+}
+
+function syncGalleryTrash() {
+  if (!galleryProduct) return;
+  const trashed = isTrashed(galleryProduct);
+  galleryTrash.dataset.mode = trashed ? "restore" : "trash";
+  galleryTrashLabel.textContent = trashed ? "Wiederherstellen" : "Papierkorb";
+  galleryTrash.setAttribute(
+    "aria-label",
+    trashed ? "Wiederherstellen" : "In Papierkorb"
+  );
+  const icon = galleryTrash.querySelector(".gallery__trash-icon");
+  if (icon) icon.innerHTML = trashed ? restoreIcon() : trashIcon();
+  galleryFav.hidden = trashed;
+  galleryCta.hidden = trashed;
+  galleryPurge.hidden = !trashed;
+  gallery.classList.toggle("gallery--trash", trashed);
 }
 
 function openGallery(p) {
@@ -233,8 +467,8 @@ function openGallery(p) {
   galleryTitle.textContent = p.title || "";
   galleryPrice.textContent = p.price || "";
   galleryCta.href = p.url || "#";
-  document.querySelector(".gallery__fav-icon").innerHTML = heartSvg();
   syncGalleryFav();
+  syncGalleryTrash();
 
   const imgs = imagesFor(p);
   galleryTrack.innerHTML = "";
@@ -283,206 +517,356 @@ function paintGallery() {
   });
 }
 
-/* —— Add panel —— */
-function refreshModeHint() {
-  const mode = storageMode();
-  if (mode === "jsonbin") {
-    modeHint.textContent =
-      "Cloud sync on — picks appear for her after you save.";
-  } else if (mode === "jsonbin-readonly") {
-    modeHint.textContent =
-      "JSONBin Bin ID set but API key missing — can’t write yet.";
+async function refreshProducts(next) {
+  if (Array.isArray(next)) {
+    products = next;
   } else {
-    modeHint.textContent =
-      "Local mode: saves in this browser. For her phone, set JSONBin in config.js or download products.json and push.";
+    products = await loadProducts();
   }
-}
-
-function escapeHtml(s) {
-  return String(s)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
-async function refreshList() {
-  listEl.innerHTML = "";
-  const sorted = [...products].sort((a, b) =>
+  products = [...products].sort((a, b) =>
     String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
   );
-  for (const p of sorted) {
-    const row = document.createElement("div");
-    row.className = "list-item";
+}
+
+async function refreshInspo(next) {
+  if (Array.isArray(next)) {
+    inspoItems = next;
+  } else {
+    inspoItems = await loadInspo();
+  }
+  inspoItems = [...inspoItems].sort((a, b) =>
+    String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+  );
+  updateCounts();
+}
+
+function paintInspo(offsetPx = 0) {
+  const n = inspoItems.length;
+  if (!n) {
+    inspoTrack.style.transform = "translateX(0)";
+    return;
+  }
+  inspoPos = ((inspoPos % n) + n) % n;
+  const base = -inspoPos * 100;
+  if (offsetPx) {
+    const w = inspoStage.clientWidth || 1;
+    const pct = (offsetPx / w) * 100;
+    inspoTrack.style.transform = `translateX(calc(${base}% + ${pct}%))`;
+  } else {
+    inspoTrack.style.transform = `translateX(${base}%)`;
+  }
+  inspoDelete.hidden = false;
+}
+
+function renderInspo() {
+  updateCounts();
+  countEl.textContent = `${inspoItems.length} Screens`;
+  inspoTrack.innerHTML = "";
+
+  const empty = !inspoItems.length;
+  inspoEmpty.hidden = !empty;
+  inspoDelete.hidden = empty;
+
+  if (empty) {
+    inspoPos = 0;
+    paintInspo();
+    return;
+  }
+
+  if (inspoPos >= inspoItems.length) inspoPos = inspoItems.length - 1;
+  if (inspoPos < 0) inspoPos = 0;
+
+  for (const item of inspoItems) {
+    const slide = document.createElement("div");
+    slide.className = "inspo-slide";
     const img = document.createElement("img");
-    img.src = p.images?.[0] || "";
+    img.src = inspoSrc(item);
     img.alt = "";
-    const text = document.createElement("div");
-    text.innerHTML = `<p class="tiny">${escapeHtml(
-      p.store || ""
-    )}</p><p>${escapeHtml(p.title || "")}</p><p>${escapeHtml(
-      p.price || ""
-    )}</p>`;
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "btn btn--ghost";
-    del.textContent = "Delete";
-    del.addEventListener("click", async () => {
-      products = products.filter((x) => x.id !== p.id);
-      try {
-        await saveProducts(products);
-        showToast("Deleted");
-        refreshList();
-        if (view !== "add") renderGrid();
-      } catch (err) {
-        console.error(err);
-        showToast("Delete failed");
-      }
-    });
-    row.append(img, text, del);
-    listEl.appendChild(row);
+    img.draggable = false;
+    slide.appendChild(img);
+    inspoTrack.appendChild(slide);
   }
+
+  paintInspo();
 }
 
-function paintPreview() {
-  const store = storeInput.value.trim();
-  const title = titleInput.value.trim();
-  const price = priceInput.value.trim();
-  const images = imagesInput.value
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  if (!store && !title && !images.length) {
-    preview.hidden = true;
-    return;
+function endInspoDrag() {
+  if (inspoDragX == null) return;
+  const dx = inspoDragDX;
+  inspoDragX = null;
+  inspoDragDX = 0;
+  inspoTrack.classList.remove("is-dragging");
+  if (Math.abs(dx) > 50) {
+    inspoPos += dx < 0 ? 1 : -1;
   }
-  preview.hidden = false;
-  previewImg.src = images[0] || "";
-  previewStore.textContent = store || "STORE";
-  previewTitle.textContent = title || "Title";
-  previewPrice.textContent = price || "Price";
+  paintInspo();
 }
 
-urlInput.addEventListener("input", () => {
-  const hint = storeHintForUrl(urlInput.value.trim());
-  if (hint.store && !storeInput.value.trim()) storeInput.value = hint.store;
-  if (hint.tip) {
-    fetchTip.hidden = false;
-    fetchTip.textContent = hint.tip;
-  }
-});
-
-document.getElementById("btn-fetch").addEventListener("click", async () => {
-  const url = urlInput.value.trim();
-  if (!url) {
-    showToast("Paste a URL first");
-    return;
-  }
-  const btn = document.getElementById("btn-fetch");
-  btn.disabled = true;
-  btn.textContent = "Fetching…";
-  try {
-    const meta = await fetchLinkMeta(url);
-    if (meta.store) storeInput.value = meta.store.toUpperCase();
-    if (meta.title) titleInput.value = meta.title;
-    if (meta.price) priceInput.value = meta.price;
-    if (meta.images?.length) imagesInput.value = meta.images.join("\n");
-    if (meta.tip) {
-      fetchTip.hidden = false;
-      fetchTip.textContent = meta.tip;
-    } else {
-      fetchTip.hidden = true;
-    }
-    paintPreview();
-    showToast(
-      meta.images?.length
-        ? "Preview loaded — check store & price"
-        : "No image found — paste image URL"
-    );
-  } catch (err) {
-    console.error(err);
-    showToast("Fetch failed — fill fields manually");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Fetch from link";
-  }
-});
-
-for (const el of [storeInput, priceInput, titleInput, imagesInput]) {
-  el.addEventListener("input", paintPreview);
-}
-
-document.getElementById("btn-save").addEventListener("click", async () => {
-  const url = urlInput.value.trim();
-  const store = storeInput.value.trim();
-  const price = priceInput.value.trim();
-  const title = titleInput.value.trim();
-  const images = imagesInput.value
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  if (!url) {
-    showToast("URL required");
-    return;
-  }
-  if (!store || !price) {
-    showToast("Store name and price are required");
-    return;
-  }
+async function ingestInspoBlobs(blobs) {
+  const images = [...blobs].filter((b) =>
+    String(b?.type || "").startsWith("image/")
+  );
   if (!images.length) {
-    showToast("Add at least one image URL");
+    showToast("Kein Bild im Clipboard");
     return;
   }
-
-  const item = {
-    id: newId(),
-    url,
-    store,
-    title: title || store,
-    price,
-    images,
-    createdAt: new Date().toISOString(),
-  };
-
-  const btn = document.getElementById("btn-save");
-  btn.disabled = true;
+  if (busy) return;
+  busy = true;
   try {
-    products = [item, ...products.filter((p) => p.url !== url)];
-    const mode = await saveProducts(products);
-    showToast(mode === "jsonbin" ? "Saved to cloud" : "Saved locally");
-    urlInput.value = "";
-    storeInput.value = "";
-    priceInput.value = "";
-    titleInput.value = "";
-    imagesInput.value = "";
-    preview.hidden = true;
-    fetchTip.hidden = true;
-    await refreshList();
+    for (const blob of images) {
+      const dataUrl = await blobToInspoDataUrl(blob);
+      const result = await addInspoItem(dataUrl);
+      if (Array.isArray(result.items)) {
+        await refreshInspo(result.items);
+      } else {
+        await refreshInspo();
+      }
+    }
+    inspoPos = 0;
+    showToast(images.length > 1 ? "Screenshots hinzugefügt" : "Screenshot hinzugefügt");
+    if (view === "inspo") renderInspo();
   } catch (err) {
     console.error(err);
-    showToast("Save failed");
+    showToast("Paste fehlgeschlagen");
   } finally {
-    btn.disabled = false;
+    busy = false;
   }
-});
+}
 
-document.getElementById("btn-download").addEventListener("click", () => {
-  downloadProductsJson(products);
-  showToast("Downloaded products.json");
-});
+async function handleInspoDelete() {
+  const item = inspoItems[inspoPos];
+  if (!item || busy) return;
+  busy = true;
+  try {
+    const result = await deleteInspoItem(item.id, inspoItems);
+    await refreshInspo(result.items);
+    if (inspoPos >= inspoItems.length) {
+      inspoPos = Math.max(0, inspoItems.length - 1);
+    }
+    showToast("Entfernt");
+    if (view === "inspo") renderInspo();
+  } catch (err) {
+    console.error(err);
+    showToast("Löschen fehlgeschlagen");
+  } finally {
+    busy = false;
+  }
+}
+
+async function handleTrash(id) {
+  if (busy) return;
+  busy = true;
+  try {
+    const result = await trashProductById(id, products);
+    await refreshProducts(result.products);
+    showToast("In Papierkorb verschoben");
+    if (galleryProduct && String(galleryProduct.id) === String(id)) {
+      closeGallery();
+    }
+    renderGrid();
+  } catch (err) {
+    console.error(err);
+    showToast("Löschen fehlgeschlagen");
+  } finally {
+    busy = false;
+  }
+}
+
+async function handleRestore(id) {
+  if (busy) return;
+  busy = true;
+  try {
+    const result = await restoreProductById(id, products);
+    await refreshProducts(result.products);
+    showToast("Wiederhergestellt");
+    if (galleryProduct && String(galleryProduct.id) === String(id)) {
+      galleryProduct = products.find((p) => String(p.id) === String(id)) || null;
+      if (galleryProduct) syncGalleryTrash();
+      else closeGallery();
+    }
+    renderGrid();
+  } catch (err) {
+    console.error(err);
+    showToast("Wiederherstellen fehlgeschlagen");
+  } finally {
+    busy = false;
+  }
+}
+
+async function handlePurge(id) {
+  if (busy) return;
+  if (!confirm("Endgültig löschen? Das kann nicht rückgängig gemacht werden.")) {
+    return;
+  }
+  busy = true;
+  try {
+    const result = await purgeProductById(id, products);
+    await refreshProducts(result.products);
+    favorites.delete(String(id));
+    saveFavorites();
+    showToast("Endgültig gelöscht");
+    if (galleryProduct && String(galleryProduct.id) === String(id)) {
+      closeGallery();
+    }
+    renderGrid();
+  } catch (err) {
+    console.error(err);
+    showToast("Löschen fehlgeschlagen");
+  } finally {
+    busy = false;
+  }
+}
+
+function openNoteModal(p) {
+  noteProductId = p.id;
+  noteItem.textContent = `${p.store || "STORE"} — ${p.title || "Item"}`;
+  noteText.value = productNote(p);
+  noteModal.hidden = false;
+  document.body.style.overflow = "hidden";
+  noteText.focus();
+}
+
+function closeNoteModal() {
+  noteModal.hidden = true;
+  noteProductId = null;
+  if (gallery.hidden) document.body.style.overflow = "";
+}
+
+async function saveNote(nextNote) {
+  if (busy || noteProductId == null) return;
+  busy = true;
+  try {
+    const result = await setNoteById(noteProductId, nextNote, products);
+    await refreshProducts(result.products);
+    if (galleryProduct && String(galleryProduct.id) === String(noteProductId)) {
+      galleryProduct =
+        products.find((p) => String(p.id) === String(noteProductId)) ||
+        galleryProduct;
+    }
+    closeNoteModal();
+    showToast(String(nextNote || "").trim() ? "Notiz gespeichert" : "Notiz gelöscht");
+    renderGrid();
+  } catch (err) {
+    console.error(err);
+    showToast("Notiz speichern fehlgeschlagen");
+  } finally {
+    busy = false;
+  }
+}
 
 tabAll.addEventListener("click", () => setView("all"));
 tabFav.addEventListener("click", () => setView("favorites"));
-tabAdd.addEventListener("click", () => setView("add"));
+tabInspo.addEventListener("click", () => setView("inspo"));
+tabTrash.addEventListener("click", () => setView("trash"));
+
+sortSelect.addEventListener("change", () => {
+  sortBy = sortSelect.value || "date-desc";
+  renderGrid();
+});
+
+storeFilter.addEventListener("change", () => {
+  storeBy = storeFilter.value || "";
+  renderGrid();
+});
+
+inspoAdd.addEventListener("click", () => inspoFile.click());
+inspoDelete.addEventListener("click", () => handleInspoDelete());
+
+inspoFile.addEventListener("change", async () => {
+  const files = [...(inspoFile.files || [])];
+  inspoFile.value = "";
+  if (!files.length) return;
+  await ingestInspoBlobs(files);
+});
+
+inspoStage.addEventListener(
+  "touchstart",
+  (e) => {
+    if (!inspoItems.length) return;
+    inspoDragX = e.changedTouches[0].clientX;
+    inspoDragDX = 0;
+    inspoTrack.classList.add("is-dragging");
+  },
+  { passive: true }
+);
+
+inspoStage.addEventListener(
+  "touchmove",
+  (e) => {
+    if (inspoDragX == null) return;
+    inspoDragDX = e.changedTouches[0].clientX - inspoDragX;
+    paintInspo(inspoDragDX);
+  },
+  { passive: true }
+);
+
+inspoStage.addEventListener(
+  "touchend",
+  () => {
+    endInspoDrag();
+  },
+  { passive: true }
+);
+
+inspoStage.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch") return;
+  if (!inspoItems.length) return;
+  inspoDragX = e.clientX;
+  inspoDragDX = 0;
+  inspoTrack.classList.add("is-dragging");
+  inspoStage.setPointerCapture(e.pointerId);
+});
+
+inspoStage.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "touch") return;
+  if (inspoDragX == null) return;
+  inspoDragDX = e.clientX - inspoDragX;
+  paintInspo(inspoDragDX);
+});
+
+inspoStage.addEventListener("pointerup", (e) => {
+  if (e.pointerType === "touch") return;
+  endInspoDrag();
+});
+
+inspoStage.addEventListener("pointercancel", (e) => {
+  if (e.pointerType === "touch") return;
+  endInspoDrag();
+});
+
+document.addEventListener("paste", (e) => {
+  if (view !== "inspo") return;
+  if (!noteModal.hidden) return;
+  const items = [...(e.clipboardData?.items || [])];
+  const blobs = items
+    .filter((it) => it.type.startsWith("image/"))
+    .map((it) => it.getAsFile())
+    .filter(Boolean);
+  if (!blobs.length) return;
+  e.preventDefault();
+  ingestInspoBlobs(blobs);
+});
 
 galleryFav.addEventListener("click", () => {
-  if (!galleryProduct) return;
+  if (!galleryProduct || isTrashed(galleryProduct)) return;
   toggleFavorite(galleryProduct.id);
   syncGalleryFav();
-  updateFavUi();
-  if (view === "favorites" || view === "all") renderGrid();
+  updateCounts();
+  renderGrid();
+});
+
+galleryTrash.addEventListener("click", () => {
+  if (!galleryProduct) return;
+  if (isTrashed(galleryProduct)) {
+    handleRestore(galleryProduct.id);
+  } else {
+    handleTrash(galleryProduct.id);
+  }
+});
+
+galleryPurge.addEventListener("click", () => {
+  if (!galleryProduct || !isTrashed(galleryProduct)) return;
+  handlePurge(galleryProduct.id);
 });
 
 document.getElementById("gallery-close").addEventListener("click", closeGallery);
@@ -516,7 +900,30 @@ galleryStage.addEventListener(
   { passive: true }
 );
 
+noteClose.addEventListener("click", closeNoteModal);
+noteModal.addEventListener("click", (e) => {
+  if (e.target === noteModal) closeNoteModal();
+});
+noteSave.addEventListener("click", () => saveNote(noteText.value));
+noteClear.addEventListener("click", () => saveNote(""));
+
 document.addEventListener("keydown", (e) => {
+  if (!noteModal.hidden) {
+    if (e.key === "Escape") closeNoteModal();
+    return;
+  }
+  if (view === "inspo" && inspoItems.length) {
+    if (e.key === "ArrowLeft") {
+      inspoPos -= 1;
+      paintInspo();
+      return;
+    }
+    if (e.key === "ArrowRight") {
+      inspoPos += 1;
+      paintInspo();
+      return;
+    }
+  }
   if (gallery.hidden) return;
   if (e.key === "Escape") closeGallery();
   if (e.key === "ArrowLeft") {
@@ -531,10 +938,7 @@ document.addEventListener("keydown", (e) => {
 
 async function init() {
   try {
-    products = await loadProducts();
-    products = [...products].sort((a, b) =>
-      String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
-    );
+    await Promise.all([refreshProducts(), refreshInspo()]);
   } catch (err) {
     console.error(err);
     statusEl.hidden = false;
@@ -543,11 +947,15 @@ async function init() {
   }
 
   const hash = (location.hash || "").replace("#", "");
-  if (hash === "add" || hash === "favorites" || hash === "fav") {
-    setView(hash === "fav" ? "favorites" : hash === "add" ? "add" : "favorites");
-  } else {
-    setView("all");
-  }
+  if (hash === "favorites" || hash === "fav") setView("favorites");
+  else if (hash === "trash" || hash === "papierkorb") setView("trash");
+  else if (hash === "inspo") setView("inspo");
+  else setView("all");
 }
+
+// refresh when you come back after hearting
+window.addEventListener("focus", () => {
+  init();
+});
 
 init();

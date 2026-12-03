@@ -9,7 +9,14 @@
     <meta name="theme-color" content="#ffffff" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Neles shop</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+    <link rel="stylesheet" href="./styles.css?v=10" />
   </head>
   <body>
     <main class="shop">
@@ -27,67 +34,60 @@
         <button type="button" class="shop__tab" id="tab-fav" data-view="favorites">
           Favoriten <span class="shop__tab-count" id="fav-count">0</span>
         </button>
-        <button type="button" class="shop__tab" id="tab-add" data-view="add">
-          + Add
+        <button type="button" class="shop__tab" id="tab-inspo" data-view="inspo">
+          Inspo <span class="shop__tab-count" id="inspo-count">0</span>
+        </button>
+        <button type="button" class="shop__tab" id="tab-trash" data-view="trash">
+          Papierkorb <span class="shop__tab-count" id="trash-count">0</span>
         </button>
       </nav>
+
+      <div class="shop__filters" id="shop-filters">
+        <label class="shop__filter">
+          <span class="shop__filter-label">Sortieren</span>
+          <select id="sort-select" aria-label="Sortieren">
+            <option value="date-desc">Neueste zuerst</option>
+            <option value="date-asc">Älteste zuerst</option>
+            <option value="price-asc">Preis aufsteigend</option>
+            <option value="price-desc">Preis absteigend</option>
+            <option value="store-asc">Store A–Z</option>
+          </select>
+        </label>
+        <label class="shop__filter">
+          <span class="shop__filter-label">Store</span>
+          <select id="store-filter" aria-label="Store filtern">
+            <option value="">Alle Stores</option>
+          </select>
+        </label>
+      </div>
 
       <section id="view-browse">
         <p class="status" id="shop-status">Lädt…</p>
         <div class="grid" id="product-grid" hidden></div>
       </section>
 
-      <section id="view-add" class="add-panel" hidden>
-        <p class="lede">
-          Paste a product link. Weekday / Bershka / Stradivarius / Pull&amp;Bear /
-          Urban Outfitters usually block auto images — then right‑click the photo
-          → <strong>Copy Image Address</strong> and paste it below.
-        </p>
-        <p class="hint" id="mode-hint"></p>
-
-        <label>
-          Product URL
-          <input id="url" type="url" placeholder="https://…" />
-        </label>
-        <button type="button" class="btn" id="btn-fetch">Fetch from link</button>
-        <p class="hint" id="fetch-tip" hidden></p>
-
-        <div class="preview" id="preview" hidden>
-          <img id="preview-img" alt="" />
-          <div class="preview__text">
-            <strong id="preview-store"></strong>
-            <span id="preview-title"></span>
-            <span id="preview-price"></span>
-          </div>
+      <section id="view-inspo" hidden>
+        <div class="inspo-stage" id="inspo-stage">
+          <div class="inspo-track" id="inspo-track"></div>
+          <p class="inspo-empty" id="inspo-empty" hidden>
+            Paste a screenshot (⌘V) — or tap +
+          </p>
         </div>
-
-        <div class="row two">
-          <label>
-            Store name *
-            <input id="store" type="text" required placeholder="WEEKDAY" />
-          </label>
-          <label>
-            Price *
-            <input id="price" type="text" required placeholder="49.99 EUR" />
-          </label>
+        <div class="inspo-bar">
+          <button type="button" class="inspo-bar__btn" id="inspo-delete" aria-label="Entfernen" hidden>
+            <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="inspo-bar__btn inspo-bar__btn--add" id="inspo-add" aria-label="Hinzufügen">
+            <span aria-hidden="true">+</span>
+          </button>
         </div>
-
-        <label>
-          Title
-          <input id="title" type="text" placeholder="Product name" />
-        </label>
-
-        <label>
-          Image URL(s) — one per line *
-          <textarea id="images" placeholder="https://…/image.jpg"></textarea>
-        </label>
-
-        <button type="button" class="btn" id="btn-save">Save to shop</button>
-        <button type="button" class="btn btn--ghost" id="btn-download">
-          Download products.json
-        </button>
-
-        <div class="list" id="list"></div>
+        <input
+          type="file"
+          id="inspo-file"
+          accept="image/*"
+          multiple
+          hidden
+        />
       </section>
     </main>
 
@@ -119,8 +119,28 @@
         </div>
         <div class="gallery__actions">
           <button type="button" class="gallery__fav" id="gallery-fav" aria-label="Favorisieren">
-            <span class="gallery__fav-icon" aria-hidden="true"></span>
+            <span class="gallery__fav-icon" aria-hidden="true">
+              <i class="fa-regular fa-heart"></i>
+            </span>
             <span id="gallery-fav-label">Favorisieren</span>
+          </button>
+          <button type="button" class="gallery__trash" id="gallery-trash" aria-label="In Papierkorb">
+            <span class="gallery__trash-icon" aria-hidden="true">
+              <i class="fa-regular fa-trash-can"></i>
+            </span>
+            <span id="gallery-trash-label">Papierkorb</span>
+          </button>
+          <button
+            type="button"
+            class="gallery__purge"
+            id="gallery-purge"
+            aria-label="Endgültig löschen"
+            hidden
+          >
+            <span class="gallery__trash-icon" aria-hidden="true">
+              <i class="fa-solid fa-trash-can"></i>
+            </span>
+            <span>Endgültig</span>
           </button>
           <a
             class="gallery__cta"
@@ -135,7 +155,32 @@
       </div>
     </div>
 
+    <div class="note-modal" id="note-modal" hidden>
+      <div class="note-modal__panel" role="dialog" aria-modal="true" aria-labelledby="note-modal-title">
+        <div class="note-modal__top">
+          <h2 class="note-modal__title" id="note-modal-title">Notiz</h2>
+          <button type="button" class="note-modal__close" id="note-close" aria-label="Schließen">
+            ×
+          </button>
+        </div>
+        <p class="note-modal__item" id="note-item"></p>
+        <textarea
+          id="note-text"
+          class="note-modal__text"
+          rows="5"
+          maxlength="500"
+          placeholder="Kurze Notiz…"
+        ></textarea>
+        <div class="note-modal__actions">
+          <button type="button" class="note-modal__btn" id="note-clear">Löschen</button>
+          <button type="button" class="note-modal__btn note-modal__btn--save" id="note-save">
+            Speichern
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div class="toast" id="toast" hidden></div>
-    <script type="module" src="./shop.js"></script>
+    <script type="module" src="./shop.js?v=10"></script>
   </body>
 </html>

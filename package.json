@@ -1,0 +1,13 @@
+{
+  "name": "neles-shop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "shop": "python3 -m http.server 8766",
+    "fetch": "node scripts/fetch-server.mjs",
+    "add": "node scripts/fetch-product.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}

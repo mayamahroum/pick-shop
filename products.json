@@ -1,6 +1,227 @@
 {
   "products": [
     {
+      "id": "p_mx7t6xe7_axmp7m",
+      "url": "https://www.bershka.com/de/gestreiftes-boxy-langarmshirt-c0p233408517.html?colorId=712",
+      "store": "BERSHKA",
+      "title": "BERSHKA",
+      "price": "19.99 EUR",
+      "images": [
+        "https://static.pxlecdn.com/photos/796778996/xl/d81bcd23ab3936f6c009.jpg",
+        "https://static.pxlecdn.com/photos/800710671/xl/adc4f966648f4580870a.jpg",
+        "https://static.pxlecdn.com/photos/799132582/xl/9055074ce54c7ffd02a0.jpg",
+        "https://static.pxlecdn.com/photos/798741938/xl/0b8a05c02ede69b7f40c.jpg",
+        "https://static.pxlecdn.com/photos/797763978/xl/15b5155d6e1ef9d5e962.jpg",
+        "https://static.pxlecdn.com/photos/797617227/xl/b97c2a5dd1c9b6e4ccb7.jpg",
+        "https://static.pxlecdn.com/photos/797218062/thumbnail/3552e029683c3faf59e7.jpg",
+        "https://static.pxlecdn.com/photos/796975523/thumbnail/557cb555f86ec2b108f7.jpg"
+      ],
+      "createdAt": "2026-12-03T17:08:42.511Z"
+    },
+    {
+      "id": "p_mx7t5wn9_455dwf",
+      "url": "https://www.bershka.com/de/sweatshirt-mit-rundausschnitt-c0p226931815.html?colorId=122",
+      "store": "BERSHKA",
+      "title": "Maroonfarbenes Sweatshirt mit Rundhalsausschnitt, langen Ärmeln und überschnittenen Schultern sowie graue Hose mit Vordertaschen.",
+      "price": "22.99 EUR",
+      "images": [
+        "https://static.bershka.net/assets/public/d9df/3046/03874360b3ff/4bc60073f151/02977777122-p/02977777122-p.jpg?ts=1787668301700&w=850"
+      ],
+      "createdAt": "2026-12-03T17:07:54.885Z"
+    },
+    {
+      "id": "p_mx7t2n66_guc5rt",
+      "url": "https://www.weekday.com/de-de/p/women/t-shirts-and-tops/long-sleeve/long-sleeve-cotton-top-dark-green-1259115014/",
+      "store": "WEEKDAY",
+      "title": "Dunkelgrün - Longsleeve aus Baumwolle",
+      "price": "24.99 EUR",
+      "images": [
+        "https://media.weekday.com/assets/003/d4/5a/d45ac2259dcf84981ee1529ce2171d6ff2cb0a60_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/bf/05/bf05d822f7e6992c0b4154a78b5c69b322ba8112_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T17:05:22.638Z"
+    },
+    {
+      "id": "p_mx7t211p_0x40k6",
+      "url": "https://www.weekday.com/de-de/p/women/t-shirts-and-tops/long-sleeve/long-sleeve-cotton-top-dark-grey-stripe-1259115032/",
+      "store": "WEEKDAY",
+      "title": "Dunkelgrau gestreift - Longsleeve aus Baumwolle",
+      "price": "24.99 EUR",
+      "images": [
+        "https://media.weekday.com/assets/003/13/e5/13e5203c8570db96a126edea7e80a2dcae5f05ba_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/e9/c8/e9c88be1f248a77fe1f39cfb03c78d01b4be5a30_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/77/fa/77fa9e0300fc63a11f3f0d508504101ed27f9d96_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/e7/eb/e7eb2687309f8fcf6e2a184e54bb89197216bef7_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/ea/7e/ea7e237abf8f9090d494e14ad8b6fcd9375a42d6_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T17:04:53.965Z"
+    },
+    {
+      "id": "p_mx7sy56d_5wuo6p",
+      "url": "https://www.weekday.com/de-de/p/women/t-shirts-and-tops/boatneck/boatneck-top-with-threequarter-sleeves-dusty-light-blue-1358373002/",
+      "store": "WEEKDAY",
+      "title": "Mattes Hellblau - Top mit U-Boot-Ausschnitt und Dreiviertelärmeln",
+      "price": "19.99 EUR",
+      "images": [
+        "https://media.weekday.com/assets/003/cb/28/cb28b7f5e951a2c52393df68f1391a9ad9a560d3_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/7f/e4/7fe4e3c9be8988682df2afbeb8143e4a41cedb4a_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/e9/17/e917d635ae07c575db207ca36efc572d77247331_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/0e/f8/0ef868049a4729218df2a47365a1cdd5a6283882_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/fb/cf/fbcfcf4eb76dd3d9852255ad4d17ad1cb3fceea8_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/73/eb/73eb35965dcf2f15e3f1e05403457150840619d0_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T17:01:52.693Z"
+    },
+    {
+      "id": "p_mx7swc0v_vqzrei",
+      "url": "https://www.weekday.com/de-de/p/women/basics/t-shirts/regular-fit-mini-t-shirt-brown-1324758016/",
+      "store": "WEEKDAY",
+      "title": "Braun - Mini-T-Shirt in regulärer Passform",
+      "price": "12.99 EUR",
+      "images": [
+        "https://media.weekday.com/assets/003/13/42/1342e07eb6e56b8b1672439c7bf7060d99091c65_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/7d/51/7d51d25d8b05a844860fb1e58585031d57f8fadc_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T17:00:28.255Z"
+    },
+    {
+      "id": "p_mx7sv06v_k0jqho",
+      "url": "https://www.weekday.com/de-de/p/women/t-shirts-and-tops/long-sleeve/long-sleeved-viscose-top-black-1345843001/",
+      "store": "WEEKDAY",
+      "title": "Schwarz - Longsleeve-Top aus Viskose",
+      "price": "22.99 EUR",
+      "images": [
+        "https://media.weekday.com/assets/003/cb/72/cb72ece6f76ba4acc57cfb00399b6090d191b8b5_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/29/94/299415221422b66d295bfaac65199a0455b3005e_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/7f/a0/7fa0e63baeb74d5e51f0fad458ca87821f9c8e40_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/d5/05/d50569864f0c22f5eafa9d09c383c9ab3e300de3_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/60/00/600094b5f11010a7390072735125138e16fff2bb_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T16:59:26.263Z"
+    },
+    {
+      "id": "p_mx7suv88_5h63qo",
+      "url": "https://www.weekday.com/de-de/p/women/t-shirts-and-tops/long-sleeve/long-sleeved-viscose-top-striped-blueblack-1345843003/",
+      "store": "WEEKDAY",
+      "title": "Blau/Schwarz gestreift - Longsleeve-Top aus Viskose",
+      "price": "22.99 EUR",
+      "images": [
+        "https://media.weekday.com/assets/003/71/80/71806854ba2bf66f0860981bd9ac38ddac2e54e6_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/14/05/1405e72b6f6b8823e1cbfda0aa7342ad535bd173_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/9e/38/9e38b81ef6884cdde601f6879d9723958a3b1975_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/69/e5/69e5a47f6617d88e116d36191adc0eae7a51dff2_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/5f/f5/5ff5704153caf9655b86e0f271a4bba0eec77bb9_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T16:59:19.833Z"
+    },
+    {
+      "id": "p_mx7stokc_ko127m",
+      "url": "https://www.weekday.com/de-de/p/women/t-shirts-and-tops/t-shirts/relaxed-boxy-cotton-t-shirt-black-1258871019/",
+      "store": "WEEKDAY",
+      "title": "Schwarz - Relaxtes Boxy-T-Shirt aus Baumwolle",
+      "price": "14.99 EUR",
+      "images": [
+        "https://media.weekday.com/assets/003/e2/b8/e2b85cf97d9099b9ca5ecfd07bebc643ae8d8922_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/14/ee/14ee4da2d87830a0831cc1f9e47552653a441b4c_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/17/67/17672bc405bafa01e055b2a985e195500ae61022_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/1a/5b/1a5b82eee4d21449fa77d9c06fe4e568d59e814a_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/aa/f0/aaf015fb59f80357c29e92a5b843950a20425eb9_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T16:58:24.540Z"
+    },
+    {
+      "id": "p_mx7st7d3_47k9se",
+      "url": "https://www.weekday.com/de-de/p/women/basics/hoodies/cropped-boxy-zip-hoodie-washed-lilac-1332015005/",
+      "store": "WEEKDAY",
+      "title": "Ausgewaschenes Flieder - Kurzer Boxy-Hoodie mit Reißverschluss",
+      "price": "59.99 EUR",
+      "images": [
+        "https://media.weekday.com/assets/003/11/53/1153d0cd78fba9233562e704ea8c3459e95d7c0c_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/49/0f/490f8c8a281a94c68048f5a2f845873c34214848_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/6f/b7/6fb7a28f245b68906e0fd9d34e2c36d7ad4ef2d0_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/55/f3/55f375a1cdb3282f6655e5617b6e4fd9639f1bc0_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/81/ac/81acea880bfcefd469f51d8bf0a66ecf026b31c9_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T16:58:02.247Z"
+    },
+    {
+      "id": "p_mx7sqgqx_pw8kmf",
+      "url": "https://www.weekday.com/de-de/p/women/basics/hoodies/oversized-cotton-fleece-hoodie-washed-grey-1354702001/",
+      "store": "WEEKDAY",
+      "title": "Ausgewaschenes Grau - Oversized Hoodie aus Baumwollfleece",
+      "price": "69.99 EUR",
+      "images": [
+        "https://media.weekday.com/assets/003/07/f6/07f626842307d6746d939cdd9e78ea50e9a95f26_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/e0/f9/e0f94e9b7f773d80d83a08f731aa530d8c8e4583_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/a7/a5/a7a510e917e1b5c84f050eef7d0fad53e7c1076e_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/a0/7a/a07aa00cee8c9be535df43753c5d8206c8861d23_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/79/9b/799b391aba487e2f43a92f484d6ff770e7f21cac_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T16:55:54.441Z"
+    },
+    {
+      "id": "p_mx7spsfj_lz8ub7",
+      "url": "https://www.weekday.com/de-de/p/women/basics/long-sleeve-tops/cropped-oversized-long-sleeved-t-shirt-black-1379907004/",
+      "store": "WEEKDAY",
+      "title": "Schwarz - Cropped Longsleeve mit Oversized Fit",
+      "price": "19.99 EUR",
+      "images": [
+        "https://media.weekday.com/assets/003/08/e5/08e5ea969ce872739dc461f6579beb39019c6d41_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/3c/ae/3caea88ddeb04bf8c2f07adc7e09043f857600ef_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/1b/39/1b39cbd19fc81e6c9a406efe0296bc8d7801077a_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/62/20/6220191bd8d86ecc1e49cbde8f92c450fde354a2_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/1f/85/1f8581ae6139f33755780a24b8882af860c849b6_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T16:55:22.927Z"
+    },
+    {
+      "id": "p_mx7spiwe_lylwyx",
+      "url": "https://www.weekday.com/de-de/p/women/basics/long-sleeve-tops/cropped-oversized-long-sleeved-t-shirt-washed-red-1379907002/",
+      "store": "WEEKDAY",
+      "title": "Ausgewaschenes Rot - Cropped Longsleeve mit Oversized Fit",
+      "price": "19.99 EUR",
+      "images": [
+        "https://media.weekday.com/assets/003/be/f1/bef1882864829a94be3c3d0f97a8856f59f51871_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/34/c8/34c8d26e3d538c2c3fe3aa351d161562e1a50302_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/b0/3d/b03ddf8f7d786531591a08883ed168d182ff6dbe_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/c9/05/c905b5e4b9811a84c91d9c486d8f579387ecdf03_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/a0/5f/a05f2743f297ccd470421c5ca35f12a421eeee97_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/cf/54/cf541eda2536f5a86d130fe08e5873b1671cfadd_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T16:55:10.574Z"
+    },
+    {
+      "id": "p_mx7sjt6z_onbszi",
+      "url": "https://www.weekday.com/de-de/p/women/basics/long-sleeve-tops/sheer-long-sleeve-t-shirt-striped-dark-grey-1363814010/",
+      "store": "WEEKDAY",
+      "title": "Dunkelgrau gestreift - Transparentes Longsleeve-Shirt",
+      "price": "—",
+      "images": [
+        "https://media.weekday.com/assets/003/78/0c/780cb48767f6fa39cbdb3e23350f15a5a3ff1c6a_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/72/44/7244265988500b04f6cd5b2127aa41ec0ee002bd_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/d1/23/d123e7670824587c99a6637668bbf76d17b68bf6_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/3d/65/3d65296c2cb45fa2187a8bb6f56d53f663d6d82e_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/67/00/6700a2af46b69e3a7355dda6c32ffe703098f52e_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/2a/73/2a73cb7b6f887fadc22a10e86fe96383bc428c8b_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T16:50:43.979Z"
+    },
+    {
+      "id": "p_mx7silvw_lliacw",
+      "url": "https://www.weekday.com/de-de/p/women/basics/long-sleeve-tops/long-sleeved-cotton-t-shirt-brownpinkwhite-striped-1297679062/",
+      "store": "WEEKDAY",
+      "title": "Braun/Pink/Weiß gestreift - Longsleeve-Shirt aus Baumwolle",
+      "price": "—",
+      "images": [
+        "https://media.weekday.com/assets/003/86/4a/864a3f030979ed938168cb7bee5e7f01c262d435_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/a2/9a/a29a01508e9dbeb82b16f541ae9371881d112940_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/1f/04/1f049fcf6dfb88a6212301110eb93c29688af34c_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/27/e5/27e57dcf680539792643d289730607e1d0f89f0f_xxl-1.jpg?imwidth=1600",
+        "https://media.weekday.com/assets/003/dd/d3/ddd3c40af07e32f71cf909d60285d16f7d2cf49d_xxl-1.jpg?imwidth=1600"
+      ],
+      "createdAt": "2026-12-03T16:49:47.852Z"
+    },
+    {
       "id": "demo-1",
       "url": "https://www.weekday.com/",
       "store": "WEEKDAY",

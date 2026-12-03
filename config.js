@@ -1,15 +1,16 @@
 /**
- * Setup (one-time) for sync across phones:
- * 1. Create a free account at https://jsonbin.io
- * 2. Create an empty bin with: { "products": [] }
- * 3. Make the bin public (Access Control → Public Read)
- * 4. Paste Bin ID + Master Key below
- * 5. Push / redeploy
+ * Live setup (optional cloud layer on top of GitHub Pages):
  *
- * Until JSONBin is set, picks save in this browser (+ Download products.json).
+ * Default today: heart → local helper → products.json → auto git push
+ * → local shop + https://mayamahroum.github.io/pick-shop/ both update.
+ *
+ * Optional JSONBin (instant phone sync without waiting for Pages):
+ * 1. Create a bin at https://jsonbin.io with { "products": [] } (public read)
+ * 2. Put Bin ID here (safe to commit — read-only for the public shop)
+ * 3. Put Master Key ONLY in extension/config.js (do not commit a write key here)
  */
 export const CONFIG = {
   shopName: "Neles shop",
-  jsonbinBinId: "", // e.g. "67a1b2c3d4e5f6..."
-  jsonbinApiKey: "", // X-Master-Key from jsonbin.io
+  jsonbinBinId: "", // public read id, optional
+  jsonbinApiKey: "", // leave empty on GitHub Pages
 };
