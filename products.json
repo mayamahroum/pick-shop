@@ -20,7 +20,9 @@
       "images": [
         "https://example.com/a.jpg"
       ],
-      "createdAt": "2026-12-03T17:19:34.595Z"
+      "createdAt": "2026-12-03T17:19:34.595Z",
+      "trashed": true,
+      "trashedAt": "2026-12-03T17:34:04.555Z"
     },
     {
       "id": "p_mx7t6xe7_axmp7m",
