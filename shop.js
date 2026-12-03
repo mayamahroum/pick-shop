@@ -15,6 +15,7 @@ import {
 } from "./inspo-data.js";
 
 const FAV_KEY = "neles-shop-favorites-v1";
+const PENDING_KEY = "neles-shop-pending-v1";
 
 const grid = document.getElementById("product-grid");
 const statusEl = document.getElementById("shop-status");
@@ -653,13 +654,112 @@ async function handleInspoDelete() {
   }
 }
 
-function toastForWrite(result, okMsg) {
-  if (result?.via === "cloud") {
-    showToast(`${okMsg} · cloud`);
-  } else if (result?.via === "helper") {
-    showToast(`${okMsg} · syncing live`);
-  } else {
-    showToast(`${okMsg} · nur lokal (cloud/helper aus?)`);
+function loadPending() {
+  try {
+    const raw = localStorage.getItem(PENDING_KEY);
+    const data = raw ? JSON.parse(raw) : {};
+    return {
+      trash: new Set((data.trash || []).map(String)),
+      restore: new Set((data.restore || []).map(String)),
+      purge: new Set((data.purge || []).map(String)),
+    };
+  } catch {
+    return { trash: new Set(), restore: new Set(), purge: new Set() };
+  }
+}
+
+function savePending(pending) {
+  localStorage.setItem(
+    PENDING_KEY,
+    JSON.stringify({
+      trash: [...pending.trash],
+      restore: [...pending.restore],
+      purge: [...pending.purge],
+    })
+  );
+}
+
+let pending = loadPending();
+let flushing = false;
+
+function queuePending(kind, id) {
+  const key = String(id);
+  if (kind === "trash") {
+    pending.trash.add(key);
+    pending.restore.delete(key);
+    pending.purge.delete(key);
+  } else if (kind === "restore") {
+    pending.restore.add(key);
+    pending.trash.delete(key);
+    pending.purge.delete(key);
+  } else if (kind === "purge") {
+    pending.purge.add(key);
+    pending.trash.delete(key);
+    pending.restore.delete(key);
+  }
+  savePending(pending);
+}
+
+function clearPending(kind, id) {
+  pending[kind].delete(String(id));
+  savePending(pending);
+}
+
+/** Apply queued local deletes so refresh still looks correct offline. */
+function applyPendingToProducts() {
+  if (pending.purge.size) {
+    products = products.filter((p) => !pending.purge.has(String(p.id)));
+  }
+  if (pending.trash.size || pending.restore.size) {
+    products = products.map((p) => {
+      const key = String(p.id);
+      if (pending.trash.has(key)) {
+        return {
+          ...p,
+          trashed: true,
+          trashedAt: p.trashedAt || new Date().toISOString(),
+        };
+      }
+      if (pending.restore.has(key)) {
+        const { trashed, trashedAt, ...rest } = p;
+        return rest;
+      }
+      return p;
+    });
+  }
+}
+
+async function flushPending() {
+  if (flushing) return;
+  flushing = true;
+  const snap = products;
+  try {
+    for (const id of [...pending.trash]) {
+      try {
+        await trashProductById(id, snap);
+        clearPending("trash", id);
+      } catch (err) {
+        console.error("pending trash", id, err);
+      }
+    }
+    for (const id of [...pending.restore]) {
+      try {
+        await restoreProductById(id, snap);
+        clearPending("restore", id);
+      } catch (err) {
+        console.error("pending restore", id, err);
+      }
+    }
+    for (const id of [...pending.purge]) {
+      try {
+        await purgeProductById(id, snap);
+        clearPending("purge", id);
+      } catch (err) {
+        console.error("pending purge", id, err);
+      }
+    }
+  } finally {
+    flushing = false;
   }
 }
 
@@ -675,48 +775,27 @@ function removeProductLocally(id) {
   products = products.filter((p) => String(p.id) !== key);
 }
 
-function softRefreshInBackground() {
-  refreshProducts().catch(() => {
-    /* keep optimistic UI if network is slow */
-  });
-}
-
-async function handleTrash(id) {
-  if (busy) return;
-  busy = true;
-  const snapshot = products.map((p) => ({ ...p }));
-  // Instant UI — don't wait for the network.
+/** Instant hide — sync UI only. Network happens later in the background. */
+function handleTrash(id) {
   patchProductLocally(id, {
     trashed: true,
     trashedAt: new Date().toISOString(),
   });
+  queuePending("trash", id);
   if (galleryProduct && String(galleryProduct.id) === String(id)) closeGallery();
   renderGrid();
   showToast("In Papierkorb");
-  try {
-    const result = await trashProductById(id, snapshot);
-    toastForWrite(result, "In Papierkorb");
-    softRefreshInBackground();
-  } catch (err) {
-    console.error(err);
-    products = snapshot;
-    renderGrid();
-    showToast("Löschen fehlgeschlagen — rückgängig");
-  } finally {
-    busy = false;
-  }
+  void flushPending();
 }
 
-async function handleRestore(id) {
-  if (busy) return;
-  busy = true;
-  const snapshot = products.map((p) => ({ ...p }));
+function handleRestore(id) {
   const key = String(id);
   products = products.map((p) => {
     if (String(p.id) !== key) return p;
     const { trashed, trashedAt, ...rest } = p;
     return rest;
   });
+  queuePending("restore", id);
   if (galleryProduct && String(galleryProduct.id) === key) {
     galleryProduct = products.find((p) => String(p.id) === key) || null;
     if (galleryProduct) syncGalleryTrash();
@@ -724,48 +803,21 @@ async function handleRestore(id) {
   }
   renderGrid();
   showToast("Wiederhergestellt");
-  try {
-    const result = await restoreProductById(id, snapshot);
-    toastForWrite(result, "Wiederhergestellt");
-    softRefreshInBackground();
-  } catch (err) {
-    console.error(err);
-    products = snapshot;
-    renderGrid();
-    showToast("Wiederherstellen fehlgeschlagen — rückgängig");
-  } finally {
-    busy = false;
-  }
+  void flushPending();
 }
 
-async function handlePurge(id) {
-  if (busy) return;
+function handlePurge(id) {
   if (!confirm("Endgültig löschen? Das kann nicht rückgängig gemacht werden.")) {
     return;
   }
-  busy = true;
-  const snapshot = products.map((p) => ({ ...p }));
-  const favSnap = new Set(favorites);
   removeProductLocally(id);
   favorites.delete(String(id));
   saveFavorites();
+  queuePending("purge", id);
   if (galleryProduct && String(galleryProduct.id) === String(id)) closeGallery();
   renderGrid();
   showToast("Endgültig gelöscht");
-  try {
-    const result = await purgeProductById(id, snapshot);
-    toastForWrite(result, "Endgültig gelöscht");
-    softRefreshInBackground();
-  } catch (err) {
-    console.error(err);
-    products = snapshot;
-    favorites = favSnap;
-    saveFavorites();
-    renderGrid();
-    showToast("Löschen fehlgeschlagen — rückgängig");
-  } finally {
-    busy = false;
-  }
+  void flushPending();
 }
 
 function openNoteModal(p) {
@@ -811,8 +863,8 @@ async function saveNote(nextNote) {
     }
     closeNoteModal();
     renderGrid();
-    toastForWrite(result, cleaned ? "Notiz gespeichert" : "Notiz gelöscht");
-    softRefreshInBackground();
+    showToast(cleaned ? "Notiz gespeichert" : "Notiz gelöscht");
+    void flushPending();
   } catch (err) {
     console.error(err);
     showToast("Notiz speichern fehlgeschlagen");
@@ -1006,6 +1058,7 @@ document.addEventListener("keydown", (e) => {
 async function init() {
   try {
     await Promise.all([refreshProducts(), refreshInspo()]);
+    applyPendingToProducts();
   } catch (err) {
     console.error(err);
     statusEl.hidden = false;
@@ -1018,11 +1071,18 @@ async function init() {
   else if (hash === "trash" || hash === "papierkorb") setView("trash");
   else if (hash === "inspo") setView("inspo");
   else setView("all");
+
+  // Finish any deletes that were hidden instantly but not synced yet.
+  void flushPending();
 }
 
 // refresh when you come back after hearting
 window.addEventListener("focus", () => {
   init();
+});
+
+window.addEventListener("online", () => {
+  void flushPending();
 });
 
 init();
