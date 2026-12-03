@@ -1,7 +1,7 @@
 /**
- * JSONBin keys for the heart extension live in background.js → CONFIG
+ * Extension cloud settings live in background.js → CONFIG
  * (Chrome service workers are happier without ES module imports).
  *
- * Paste the same Bin ID + Master Key there. Leave empty to use
- * the local helper (npm run fetch) instead.
+ * Set apiBase to your free Cloudflare Worker URL (see cloud/README.md).
+ * Leave empty to use the local helper (npm run fetch).
  */

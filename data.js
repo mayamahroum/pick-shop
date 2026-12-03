@@ -26,6 +26,14 @@ export const STORE_HINTS = {
   },
 };
 
+function apiBase() {
+  return String(CONFIG.apiBase || "").replace(/\/+$/, "");
+}
+
+function hasCloudApi() {
+  return Boolean(apiBase());
+}
+
 function hasJsonBinRead() {
   return Boolean(CONFIG.jsonbinBinId);
 }
@@ -35,6 +43,7 @@ function hasJsonBinWrite() {
 }
 
 export function storageMode() {
+  if (hasCloudApi()) return "cloud";
   return hasJsonBinWrite()
     ? "jsonbin"
     : hasJsonBinRead()
@@ -94,6 +103,13 @@ async function writeJsonBin(products) {
   if (!res.ok) throw new Error(`JSONBin write failed (${res.status})`);
 }
 
+async function readCloudProducts() {
+  const res = await fetch(`${apiBase()}/products`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Cloud read failed (${res.status})`);
+  const data = await res.json();
+  return Array.isArray(data.products) ? data.products : [];
+}
+
 async function readHelperProducts() {
   try {
     const res = await fetch("http://127.0.0.1:8767/products", {
@@ -119,6 +135,9 @@ function mergeByUrl(primary, secondary) {
 }
 
 export async function loadProducts() {
+  if (hasCloudApi()) {
+    return await readCloudProducts();
+  }
   if (hasJsonBinRead()) {
     return await readJsonBin();
   }
@@ -143,15 +162,23 @@ export async function saveProducts(products) {
 
 const HELPER = "http://127.0.0.1:8767";
 
-async function postHelper(path, body) {
-  const res = await fetch(`${HELPER}${path}`, {
+async function postApi(base, path, body) {
+  const res = await fetch(`${base}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Helper ${res.status}`);
+  if (!res.ok) throw new Error(data.error || `API ${res.status}`);
   return data;
+}
+
+async function postHelper(path, body) {
+  return postApi(HELPER, path, body);
+}
+
+async function postCloud(path, body) {
+  return postApi(apiBase(), path, body);
 }
 
 function applyLocalTrash(products, id) {
@@ -190,17 +217,27 @@ function applyLocalPurge(products, id) {
   return next;
 }
 
+function isUnreachable(err) {
+  const msg = String(err?.message || err);
+  return (
+    err instanceof TypeError ||
+    /Failed to fetch|NetworkError|Load failed|Helper not reachable|Cloud read failed/i.test(
+      msg
+    )
+  );
+}
+
 async function mutateProduct(id, products, path, localApply) {
+  if (hasCloudApi()) {
+    await postCloud(path, { id });
+    return { via: "cloud", products: null };
+  }
   try {
     await postHelper(path, { id });
     return { via: "helper", products: null };
   } catch (err) {
-    const msg = String(err.message || err);
     // Only fall back when helper is unreachable — not on real API errors.
-    const unreachable =
-      err instanceof TypeError ||
-      /Failed to fetch|NetworkError|Load failed|Helper not reachable/i.test(msg);
-    if (!unreachable) throw err;
+    if (!isUnreachable(err)) throw err;
   }
   const next = localApply(products, id);
   await saveProducts(next);
@@ -245,20 +282,20 @@ function applyLocalNote(products, id, note) {
 
 /** Save or clear a product note. */
 export async function setNoteById(id, note, products) {
+  const payload = { id, note: String(note || "").trim() };
+  if (hasCloudApi()) {
+    await postCloud("/note", payload);
+    return { via: "cloud", products: null };
+  }
   try {
-    await postHelper("/note", { id, note: String(note || "").trim() });
+    await postHelper("/note", payload);
     return { via: "helper", products: null };
   } catch (err) {
-    if (
-      !(err instanceof TypeError) &&
-      !/Failed to fetch|NetworkError|not found/i.test(String(err.message || err))
-    ) {
-      throw err;
-    }
+    if (!isUnreachable(err)) throw err;
   }
   const next = applyLocalNote(products, id, note);
   await saveProducts(next);
-  return { via: storageMode(), products: next };
+  return { via: "local-only", products: next };
 }
 
 export function downloadProductsJson(products) {

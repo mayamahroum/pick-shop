@@ -1,16 +1,22 @@
 /**
- * Live setup (optional cloud layer on top of GitHub Pages):
+ * Neles shop config
  *
- * Default today: heart → local helper → products.json → auto git push
- * → local shop + https://mayamahroum.github.io/pick-shop/ both update.
+ * Full free cloud deploy (recommended):
+ * 1. Follow cloud/README.md (JSONBin + Cloudflare Worker — both free)
+ * 2. Paste your Worker URL into apiBase below
+ * 3. Optionally set jsonbinBinId for direct public reads
+ * 4. Keep jsonbinApiKey EMPTY on GitHub Pages (secret stays in the Worker)
+ * 5. Put the same apiBase into extension/background.js → CONFIG
+ * 6. Commit + push this file
  *
- * Optional JSONBin (instant phone sync without waiting for Pages):
- * 1. Create a bin at https://jsonbin.io with { "products": [] } (public read)
- * 2. Put Bin ID here (safe to commit — read-only for the public shop)
- * 3. Put Master Key ONLY in extension/config.js (do not commit a write key here)
+ * Until apiBase is set, local helper (npm run fetch) + git sync still works.
  */
 export const CONFIG = {
   shopName: "Neles shop",
-  jsonbinBinId: "", // public read id, optional
-  jsonbinApiKey: "", // leave empty on GitHub Pages
+  /** Cloudflare Worker URL, e.g. "https://neles-shop-api.you.workers.dev" */
+  apiBase: "",
+  /** Optional public JSONBin id (read fallback) */
+  jsonbinBinId: "",
+  /** Leave empty on the public site */
+  jsonbinApiKey: "",
 };

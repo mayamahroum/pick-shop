@@ -1,10 +1,20 @@
-// Keep in sync with config.js (no ES modules — Chrome SW is more reliable this way).
+// Keep in sync with ../config.js (no ES modules — Chrome SW is more reliable).
 const CONFIG = {
-  jsonbinBinId: "", // e.g. "67a1b2c3d4e5f6..."
-  jsonbinApiKey: "", // X-Master-Key from jsonbin.io
+  /** Same Cloudflare Worker URL as config.js apiBase */
+  apiBase: "", // e.g. "https://neles-shop-api.you.workers.dev"
+  jsonbinBinId: "",
+  jsonbinApiKey: "",
 };
 
 const HELPER = "http://127.0.0.1:8767";
+
+function cloudBase() {
+  return String(CONFIG.apiBase || "").replace(/\/+$/, "");
+}
+
+function hasCloud() {
+  return Boolean(cloudBase());
+}
 
 function hasJsonBin() {
   return Boolean(CONFIG.jsonbinBinId && CONFIG.jsonbinApiKey);
@@ -133,9 +143,28 @@ async function saveViaHelper(tabId, raw) {
   return saveViaHelperFromTab(tabId, raw);
 }
 
+async function saveViaCloud(raw) {
+  const res = await fetch(`${cloudBase()}/save`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(raw),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Cloud save failed");
+  return { item: data.item, via: "cloud", count: data.count };
+}
+
 async function saveProduct(tabId, raw) {
-  // Prefer cloud when configured; also mirror to local helper when it's up
-  // so products.json + GitHub Pages stay in sync too.
+  // Prefer free cloud Worker, then JSONBin, then local helper.
+  if (hasCloud()) {
+    const cloud = await saveViaCloud(raw);
+    try {
+      await saveViaHelper(tabId, raw);
+    } catch {
+      /* local mirror optional */
+    }
+    return cloud;
+  }
   if (hasJsonBin()) {
     const cloud = await saveViaJsonBin(raw);
     try {
@@ -475,7 +504,8 @@ async function handleHeartClick(tab) {
   try {
     const saved = await saveProduct(tabId, result);
     setBadge("♥", "#e11d48");
-    const where = saved.via === "jsonbin" ? "cloud" : "local";
+    const where =
+      saved.via === "cloud" || saved.via === "jsonbin" ? "cloud" : "local";
     notify(
       `Saved to Neles shop (${where})`,
       `${result.store || "Item"} — ${result.title || "saved"} (${result.images.length} imgs)`

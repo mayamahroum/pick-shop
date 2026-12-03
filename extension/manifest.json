@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Neles shop",
   "description": "Heart a product page to save it into Neles shop.",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "action": {
     "default_title": "Save to Neles shop",
     "default_icon": {
@@ -25,6 +25,7 @@
   "host_permissions": [
     "http://127.0.0.1:8767/*",
     "http://localhost:8767/*",
-    "https://api.jsonbin.io/*"
+    "https://api.jsonbin.io/*",
+    "https://*.workers.dev/*"
   ]
 }

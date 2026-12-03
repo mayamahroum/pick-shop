@@ -5,7 +5,9 @@
   "scripts": {
     "shop": "python3 -m http.server 8766",
     "fetch": "node scripts/fetch-server.mjs",
-    "add": "node scripts/fetch-product.mjs"
+    "add": "node scripts/fetch-product.mjs",
+    "cloud:deploy": "cd cloud && npx wrangler deploy",
+    "cloud:seed": "node cloud/seed-jsonbin.mjs"
   },
   "dependencies": {
     "playwright": "^1.49.0"

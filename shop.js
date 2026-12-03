@@ -654,10 +654,12 @@ async function handleInspoDelete() {
 }
 
 function toastForWrite(result, okMsg) {
-  if (result?.via === "helper") {
+  if (result?.via === "cloud") {
+    showToast(`${okMsg} · cloud`);
+  } else if (result?.via === "helper") {
     showToast(`${okMsg} · syncing live`);
   } else {
-    showToast(`${okMsg} · nur lokal (Helper aus?)`);
+    showToast(`${okMsg} · nur lokal (cloud/helper aus?)`);
   }
 }
 

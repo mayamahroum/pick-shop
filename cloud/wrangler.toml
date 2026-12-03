@@ -1,0 +1,7 @@
+name = "neles-shop-api"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+# Secrets (set once, never commit):
+#   npx wrangler secret put JSONBIN_BIN_ID
+#   npx wrangler secret put JSONBIN_API_KEY
