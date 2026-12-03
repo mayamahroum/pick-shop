@@ -27,18 +27,23 @@ const inspoCountEl = document.getElementById("inspo-count");
 const tabAll = document.getElementById("tab-all");
 const tabFav = document.getElementById("tab-fav");
 const tabInspo = document.getElementById("tab-inspo");
+const tabInspoAdd = document.getElementById("tab-inspo-add");
 const tabTrash = document.getElementById("tab-trash");
 const sortSelect = document.getElementById("sort-select");
 const storeFilter = document.getElementById("store-filter");
 const shopFilters = document.getElementById("shop-filters");
 const viewBrowse = document.getElementById("view-browse");
 const viewInspo = document.getElementById("view-inspo");
-const inspoStage = document.getElementById("inspo-stage");
-const inspoTrack = document.getElementById("inspo-track");
+const viewInspoAdd = document.getElementById("view-inspo-add");
+const inspoGrid = document.getElementById("inspo-grid");
 const inspoEmpty = document.getElementById("inspo-empty");
-const inspoAdd = document.getElementById("inspo-add");
-const inspoDelete = document.getElementById("inspo-delete");
+const inspoDrop = document.getElementById("inspo-drop");
 const inspoFile = document.getElementById("inspo-file");
+const inspoViewer = document.getElementById("inspo-viewer");
+const inspoViewerStage = document.getElementById("inspo-viewer-stage");
+const inspoViewerImg = document.getElementById("inspo-viewer-img");
+const inspoViewerClose = document.getElementById("inspo-viewer-close");
+const inspoViewerTrash = document.getElementById("inspo-viewer-trash");
 const toast = document.getElementById("toast");
 
 const gallery = document.getElementById("gallery");
@@ -69,7 +74,7 @@ document.title = shopName;
 let products = [];
 let inspoItems = [];
 let favorites = loadFavorites();
-let view = "all"; // all | favorites | trash | inspo
+let view = "all"; // all | favorites | trash | inspo | inspo-add
 let sortBy = "date-desc";
 let storeBy = "";
 let galleryProduct = null;
@@ -77,9 +82,6 @@ let galleryPos = 0;
 let touchX = null;
 let busy = false;
 let noteProductId = null;
-let inspoPos = 0;
-let inspoDragX = null;
-let inspoDragDX = 0;
 
 function loadFavorites() {
   try {
@@ -251,15 +253,20 @@ function setView(next) {
   tabAll.classList.toggle("is-on", next === "all");
   tabFav.classList.toggle("is-on", next === "favorites");
   tabInspo.classList.toggle("is-on", next === "inspo");
+  tabInspoAdd.classList.toggle("is-on", next === "inspo-add");
   tabTrash.classList.toggle("is-on", next === "trash");
 
-  const inspoMode = next === "inspo";
+  const inspoMode = next === "inspo" || next === "inspo-add";
   shopFilters.hidden = inspoMode;
   viewBrowse.hidden = inspoMode;
-  viewInspo.hidden = !inspoMode;
+  viewInspo.hidden = next !== "inspo";
+  viewInspoAdd.hidden = next !== "inspo-add";
 
-  if (inspoMode) {
+  if (next === "inspo") {
     renderInspo();
+  } else if (next === "inspo-add") {
+    countEl.textContent = "Paste";
+    updateCounts();
   } else {
     renderGrid();
   }
@@ -271,7 +278,9 @@ function setView(next) {
         ? "trash"
         : next === "inspo"
           ? "inspo"
-          : "shop";
+          : next === "inspo-add"
+            ? "inspo-add"
+            : "shop";
   if (location.hash.replace("#", "") !== hash) {
     history.replaceState(null, "", `#${hash}`);
   }
@@ -541,66 +550,96 @@ async function refreshInspo(next) {
   updateCounts();
 }
 
-function paintInspo(offsetPx = 0) {
-  const n = inspoItems.length;
-  if (!n) {
-    inspoTrack.style.transform = "translateX(0)";
-    return;
-  }
-  inspoPos = ((inspoPos % n) + n) % n;
-  const base = -inspoPos * 100;
-  if (offsetPx) {
-    const w = inspoStage.clientWidth || 1;
-    const pct = (offsetPx / w) * 100;
-    inspoTrack.style.transform = `translateX(calc(${base}% + ${pct}%))`;
-  } else {
-    inspoTrack.style.transform = `translateX(${base}%)`;
-  }
-  inspoDelete.hidden = false;
+let inspoViewId = null;
+let inspoZoom = { scale: 1, x: 0, y: 0 };
+let inspoPointers = new Map();
+let inspoPinchStart = null;
+let inspoPanStart = null;
+let inspoLastTap = 0;
+
+function applyInspoZoom() {
+  const { scale, x, y } = inspoZoom;
+  inspoViewerImg.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+}
+
+function resetInspoZoom() {
+  inspoZoom = { scale: 1, x: 0, y: 0 };
+  applyInspoZoom();
+}
+
+function openInspoViewer(item) {
+  if (!item) return;
+  inspoViewId = String(item.id);
+  inspoViewerImg.src = inspoSrc(item);
+  resetInspoZoom();
+  inspoViewer.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+function closeInspoViewer() {
+  inspoViewer.hidden = true;
+  inspoViewId = null;
+  inspoPointers.clear();
+  inspoPinchStart = null;
+  inspoPanStart = null;
+  inspoViewerImg.removeAttribute("src");
+  resetInspoZoom();
+  if (gallery.hidden) document.body.style.overflow = "";
 }
 
 function renderInspo() {
   updateCounts();
   countEl.textContent = `${inspoItems.length} Screens`;
-  inspoTrack.innerHTML = "";
+  inspoGrid.innerHTML = "";
 
   const empty = !inspoItems.length;
   inspoEmpty.hidden = !empty;
-  inspoDelete.hidden = empty;
-
+  inspoGrid.hidden = empty;
   if (empty) {
-    inspoPos = 0;
-    paintInspo();
+    if (inspoViewId) closeInspoViewer();
     return;
   }
 
-  if (inspoPos >= inspoItems.length) inspoPos = inspoItems.length - 1;
-  if (inspoPos < 0) inspoPos = 0;
-
   for (const item of inspoItems) {
-    const slide = document.createElement("div");
-    slide.className = "inspo-slide";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "card inspo-card";
+    btn.dataset.id = String(item.id);
+    btn.setAttribute("aria-label", "Inspo öffnen");
+
+    const media = document.createElement("div");
+    media.className = "card__media";
+
     const img = document.createElement("img");
+    img.className = "card__img";
     img.src = inspoSrc(item);
     img.alt = "";
-    img.draggable = false;
-    slide.appendChild(img);
-    inspoTrack.appendChild(slide);
-  }
+    img.loading = "lazy";
+    media.appendChild(img);
 
-  paintInspo();
-}
+    const trash = document.createElement("button");
+    trash.type = "button";
+    trash.className = "card__trash";
+    trash.setAttribute("aria-label", "Entfernen");
+    trash.innerHTML = '<i class="fa-regular fa-trash-can" aria-hidden="true"></i>';
+    trash.addEventListener("click", (e) => {
+      e.stopPropagation();
+      handleInspoDelete(item.id);
+    });
+    media.appendChild(trash);
 
-function endInspoDrag() {
-  if (inspoDragX == null) return;
-  const dx = inspoDragDX;
-  inspoDragX = null;
-  inspoDragDX = 0;
-  inspoTrack.classList.remove("is-dragging");
-  if (Math.abs(dx) > 50) {
-    inspoPos += dx < 0 ? 1 : -1;
+    btn.appendChild(media);
+
+    if (item.note) {
+      const note = document.createElement("p");
+      note.className = "card__title";
+      note.textContent = item.note;
+      btn.appendChild(note);
+    }
+
+    btn.addEventListener("click", () => openInspoViewer(item));
+    inspoGrid.appendChild(btn);
   }
-  paintInspo();
 }
 
 async function ingestInspoBlobs(blobs) {
@@ -623,9 +662,9 @@ async function ingestInspoBlobs(blobs) {
         await refreshInspo();
       }
     }
-    inspoPos = 0;
     showToast(images.length > 1 ? "Screenshots hinzugefügt" : "Screenshot hinzugefügt");
-    if (view === "inspo") renderInspo();
+    // Always jump to the board so the new shot is visible.
+    setView("inspo");
   } catch (err) {
     console.error(err);
     showToast("Paste fehlgeschlagen");
@@ -634,25 +673,151 @@ async function ingestInspoBlobs(blobs) {
   }
 }
 
-async function handleInspoDelete() {
-  const item = inspoItems[inspoPos];
-  if (!item || busy) return;
+async function handleInspoDelete(id) {
+  if (!id || busy) return;
+  // Hide instantly like shop deletes.
+  inspoItems = inspoItems.filter((x) => String(x.id) !== String(id));
+  if (inspoViewId && String(inspoViewId) === String(id)) closeInspoViewer();
+  if (view === "inspo") renderInspo();
   busy = true;
   try {
-    const result = await deleteInspoItem(item.id, inspoItems);
+    const result = await deleteInspoItem(id, inspoItems);
     await refreshInspo(result.items);
-    if (inspoPos >= inspoItems.length) {
-      inspoPos = Math.max(0, inspoItems.length - 1);
-    }
     showToast("Entfernt");
     if (view === "inspo") renderInspo();
   } catch (err) {
     console.error(err);
     showToast("Löschen fehlgeschlagen");
+    await refreshInspo();
+    if (view === "inspo") renderInspo();
   } finally {
     busy = false;
   }
 }
+
+function inspoPointerDist(a, b) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return Math.hypot(dx, dy);
+}
+
+function inspoPointerMid(a, b) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+inspoViewerClose.addEventListener("click", () => closeInspoViewer());
+inspoViewerTrash.addEventListener("click", () => {
+  if (inspoViewId) handleInspoDelete(inspoViewId);
+});
+
+inspoViewerStage.addEventListener("pointerdown", (e) => {
+  if (inspoViewer.hidden) return;
+  inspoViewerStage.setPointerCapture(e.pointerId);
+  inspoPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  inspoViewerStage.classList.add("is-dragging");
+
+  if (inspoPointers.size === 1) {
+    const now = Date.now();
+    if (now - inspoLastTap < 280) {
+      // Double-tap toggle zoom
+      if (inspoZoom.scale > 1.05) {
+        resetInspoZoom();
+      } else {
+        const rect = inspoViewerStage.getBoundingClientRect();
+        const cx = e.clientX - rect.left - rect.width / 2;
+        const cy = e.clientY - rect.top - rect.height / 2;
+        inspoZoom = { scale: 2.5, x: -cx * 1.5, y: -cy * 1.5 };
+        applyInspoZoom();
+      }
+      inspoLastTap = 0;
+    } else {
+      inspoLastTap = now;
+    }
+    inspoPanStart = {
+      x: e.clientX,
+      y: e.clientY,
+      ox: inspoZoom.x,
+      oy: inspoZoom.y,
+    };
+    inspoPinchStart = null;
+  } else if (inspoPointers.size === 2) {
+    const [a, b] = [...inspoPointers.values()];
+    inspoPinchStart = {
+      dist: inspoPointerDist(a, b),
+      scale: inspoZoom.scale,
+      mid: inspoPointerMid(a, b),
+      x: inspoZoom.x,
+      y: inspoZoom.y,
+    };
+    inspoPanStart = null;
+  }
+});
+
+inspoViewerStage.addEventListener("pointermove", (e) => {
+  if (!inspoPointers.has(e.pointerId)) return;
+  inspoPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (inspoPointers.size === 2 && inspoPinchStart) {
+    const [a, b] = [...inspoPointers.values()];
+    const dist = inspoPointerDist(a, b);
+    const next = Math.min(5, Math.max(1, inspoPinchStart.scale * (dist / inspoPinchStart.dist)));
+    const mid = inspoPointerMid(a, b);
+    const dx = mid.x - inspoPinchStart.mid.x;
+    const dy = mid.y - inspoPinchStart.mid.y;
+    inspoZoom = {
+      scale: next,
+      x: inspoPinchStart.x + dx,
+      y: inspoPinchStart.y + dy,
+    };
+    applyInspoZoom();
+    return;
+  }
+
+  if (inspoPointers.size === 1 && inspoPanStart && inspoZoom.scale > 1.02) {
+    inspoZoom = {
+      ...inspoZoom,
+      x: inspoPanStart.ox + (e.clientX - inspoPanStart.x),
+      y: inspoPanStart.oy + (e.clientY - inspoPanStart.y),
+    };
+    applyInspoZoom();
+  }
+});
+
+function endInspoPointer(e) {
+  inspoPointers.delete(e.pointerId);
+  if (inspoPointers.size < 2) inspoPinchStart = null;
+  if (inspoPointers.size === 0) {
+    inspoPanStart = null;
+    inspoViewerStage.classList.remove("is-dragging");
+  } else if (inspoPointers.size === 1) {
+    const only = [...inspoPointers.values()][0];
+    inspoPanStart = {
+      x: only.x,
+      y: only.y,
+      ox: inspoZoom.x,
+      oy: inspoZoom.y,
+    };
+  }
+}
+
+inspoViewerStage.addEventListener("pointerup", endInspoPointer);
+inspoViewerStage.addEventListener("pointercancel", endInspoPointer);
+inspoViewerStage.addEventListener(
+  "wheel",
+  (e) => {
+    if (inspoViewer.hidden) return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    const next = Math.min(5, Math.max(1, inspoZoom.scale * delta));
+    if (next === 1) {
+      resetInspoZoom();
+      return;
+    }
+    inspoZoom = { ...inspoZoom, scale: next };
+    applyInspoZoom();
+  },
+  { passive: false }
+);
 
 function loadPending() {
   try {
@@ -876,6 +1041,7 @@ async function saveNote(nextNote) {
 tabAll.addEventListener("click", () => setView("all"));
 tabFav.addEventListener("click", () => setView("favorites"));
 tabInspo.addEventListener("click", () => setView("inspo"));
+tabInspoAdd.addEventListener("click", () => setView("inspo-add"));
 tabTrash.addEventListener("click", () => setView("trash"));
 
 sortSelect.addEventListener("change", () => {
@@ -888,8 +1054,7 @@ storeFilter.addEventListener("change", () => {
   renderGrid();
 });
 
-inspoAdd.addEventListener("click", () => inspoFile.click());
-inspoDelete.addEventListener("click", () => handleInspoDelete());
+inspoDrop.addEventListener("click", () => inspoFile.click());
 
 inspoFile.addEventListener("change", async () => {
   const files = [...(inspoFile.files || [])];
@@ -898,63 +1063,26 @@ inspoFile.addEventListener("change", async () => {
   await ingestInspoBlobs(files);
 });
 
-inspoStage.addEventListener(
-  "touchstart",
-  (e) => {
-    if (!inspoItems.length) return;
-    inspoDragX = e.changedTouches[0].clientX;
-    inspoDragDX = 0;
-    inspoTrack.classList.add("is-dragging");
-  },
-  { passive: true }
-);
-
-inspoStage.addEventListener(
-  "touchmove",
-  (e) => {
-    if (inspoDragX == null) return;
-    inspoDragDX = e.changedTouches[0].clientX - inspoDragX;
-    paintInspo(inspoDragDX);
-  },
-  { passive: true }
-);
-
-inspoStage.addEventListener(
-  "touchend",
-  () => {
-    endInspoDrag();
-  },
-  { passive: true }
-);
-
-inspoStage.addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "touch") return;
-  if (!inspoItems.length) return;
-  inspoDragX = e.clientX;
-  inspoDragDX = 0;
-  inspoTrack.classList.add("is-dragging");
-  inspoStage.setPointerCapture(e.pointerId);
+["dragenter", "dragover"].forEach((type) => {
+  inspoDrop.addEventListener(type, (e) => {
+    e.preventDefault();
+    inspoDrop.classList.add("is-drag");
+  });
 });
-
-inspoStage.addEventListener("pointermove", (e) => {
-  if (e.pointerType === "touch") return;
-  if (inspoDragX == null) return;
-  inspoDragDX = e.clientX - inspoDragX;
-  paintInspo(inspoDragDX);
+["dragleave", "drop"].forEach((type) => {
+  inspoDrop.addEventListener(type, (e) => {
+    e.preventDefault();
+    inspoDrop.classList.remove("is-drag");
+  });
 });
-
-inspoStage.addEventListener("pointerup", (e) => {
-  if (e.pointerType === "touch") return;
-  endInspoDrag();
-});
-
-inspoStage.addEventListener("pointercancel", (e) => {
-  if (e.pointerType === "touch") return;
-  endInspoDrag();
+inspoDrop.addEventListener("drop", async (e) => {
+  const files = [...(e.dataTransfer?.files || [])];
+  if (!files.length) return;
+  await ingestInspoBlobs(files);
 });
 
 document.addEventListener("paste", (e) => {
-  if (view !== "inspo") return;
+  if (view !== "inspo" && view !== "inspo-add") return;
   if (!noteModal.hidden) return;
   const items = [...(e.clipboardData?.items || [])];
   const blobs = items
@@ -1031,17 +1159,9 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeNoteModal();
     return;
   }
-  if (view === "inspo" && inspoItems.length) {
-    if (e.key === "ArrowLeft") {
-      inspoPos -= 1;
-      paintInspo();
-      return;
-    }
-    if (e.key === "ArrowRight") {
-      inspoPos += 1;
-      paintInspo();
-      return;
-    }
+  if (!inspoViewer.hidden) {
+    if (e.key === "Escape") closeInspoViewer();
+    return;
   }
   if (gallery.hidden) return;
   if (e.key === "Escape") closeGallery();
@@ -1070,6 +1190,7 @@ async function init() {
   if (hash === "favorites" || hash === "fav") setView("favorites");
   else if (hash === "trash" || hash === "papierkorb") setView("trash");
   else if (hash === "inspo") setView("inspo");
+  else if (hash === "inspo-add" || hash === "add-inspo") setView("inspo-add");
   else setView("all");
 
   // Finish any deletes that were hidden instantly but not synced yet.

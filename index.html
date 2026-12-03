@@ -38,6 +38,9 @@
         <button type="button" class="shop__tab" id="tab-inspo" data-view="inspo">
           Inspo <span class="shop__tab-count" id="inspo-count">0</span>
         </button>
+        <button type="button" class="shop__tab" id="tab-inspo-add" data-view="inspo-add">
+          + Inspo
+        </button>
         <button type="button" class="shop__tab" id="tab-trash" data-view="trash">
           Papierkorb <span class="shop__tab-count" id="trash-count">0</span>
         </button>
@@ -68,20 +71,18 @@
       </section>
 
       <section id="view-inspo" hidden>
-        <div class="inspo-stage" id="inspo-stage">
-          <div class="inspo-track" id="inspo-track"></div>
-          <p class="inspo-empty" id="inspo-empty" hidden>
-            Paste a screenshot (⌘V) — or tap +
-          </p>
-        </div>
-        <div class="inspo-bar">
-          <button type="button" class="inspo-bar__btn" id="inspo-delete" aria-label="Entfernen" hidden>
-            <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
-          </button>
-          <button type="button" class="inspo-bar__btn inspo-bar__btn--add" id="inspo-add" aria-label="Hinzufügen">
-            <span aria-hidden="true">+</span>
-          </button>
-        </div>
+        <p class="inspo-empty" id="inspo-empty" hidden>
+          No inspo yet — open + Inspo and paste a screenshot
+        </p>
+        <div class="grid" id="inspo-grid"></div>
+      </section>
+
+      <section id="view-inspo-add" hidden>
+        <button type="button" class="inspo-drop" id="inspo-drop" aria-label="Paste or upload screenshot">
+          <span class="inspo-drop__plus" aria-hidden="true">+</span>
+          <span class="inspo-drop__title">Paste screenshot</span>
+          <span class="inspo-drop__hint">⌘V / Ctrl+V — or tap to upload</span>
+        </button>
         <input
           type="file"
           id="inspo-file"
@@ -91,6 +92,21 @@
         />
       </section>
     </main>
+
+    <div class="inspo-viewer" id="inspo-viewer" hidden>
+      <div class="inspo-viewer__top">
+        <button type="button" class="inspo-viewer__close" id="inspo-viewer-close" aria-label="Schließen">
+          ×
+        </button>
+        <span class="inspo-viewer__hint">Pinch / scroll to zoom</span>
+        <button type="button" class="inspo-viewer__trash" id="inspo-viewer-trash" aria-label="Entfernen">
+          <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="inspo-viewer__stage" id="inspo-viewer-stage">
+        <img class="inspo-viewer__img" id="inspo-viewer-img" alt="" draggable="false" />
+      </div>
+    </div>
 
     <div class="gallery" id="gallery" hidden>
       <div class="gallery__top">

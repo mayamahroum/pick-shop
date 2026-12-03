@@ -1,5 +1,6 @@
 const HELPER = "http://127.0.0.1:8767";
 const LOCAL_KEY = "neles-shop-inspo-v1";
+const DELETED_KEY = "neles-shop-inspo-deleted-v1";
 
 function readLocal() {
   try {
@@ -14,6 +15,26 @@ function readLocal() {
 
 function writeLocal(items) {
   localStorage.setItem(LOCAL_KEY, JSON.stringify({ items }));
+}
+
+function readDeleted() {
+  try {
+    const raw = localStorage.getItem(DELETED_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeDeleted(set) {
+  localStorage.setItem(DELETED_KEY, JSON.stringify([...set]));
+}
+
+function markDeleted(id) {
+  const set = readDeleted();
+  set.add(String(id));
+  writeDeleted(set);
 }
 
 function newId() {
@@ -42,12 +63,39 @@ async function readFile() {
   }
 }
 
+function mergeInspo(...lists) {
+  const map = new Map();
+  // later lists win (local dataUrls beat empty remote file paths)
+  for (const list of lists) {
+    for (const item of list || []) {
+      if (!item?.id) continue;
+      map.set(String(item.id), item);
+    }
+  }
+  return [...map.values()].sort((a, b) =>
+    String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+  );
+}
+
 export async function loadInspo() {
-  const helper = await readHelper();
-  if (helper) return helper;
+  const helper = (await readHelper()) || [];
   const file = await readFile();
-  if (file.length) return file;
-  return readLocal();
+  const local = readLocal();
+  const deleted = readDeleted();
+  // Merge so pasted local shots still show even if helper/file is empty/stale.
+  return mergeInspo(file, helper, local).filter(
+    (item) => !deleted.has(String(item.id))
+  );
+}
+
+/** Always keep a local copy so the board can show items without the helper. */
+export function rememberLocalInspo(item, items) {
+  if (!item) return items || readLocal();
+  const deleted = readDeleted();
+  if (deleted.delete(String(item.id))) writeDeleted(deleted);
+  const next = [item, ...(items || readLocal()).filter((x) => x.id !== item.id)];
+  writeLocal(next);
+  return next;
 }
 
 /**
@@ -82,6 +130,15 @@ export function blobToInspoDataUrl(blob, maxSide = 1600, quality = 0.84) {
 }
 
 export async function addInspoItem(dataUrl, note = "") {
+  const cleaned = String(note || "").trim();
+  // Always keep a displayable local copy (data URL) so the board never goes blank.
+  const localItem = {
+    id: newId(),
+    src: dataUrl,
+    createdAt: new Date().toISOString(),
+  };
+  if (cleaned) localItem.note = cleaned;
+
   try {
     const res = await fetch(`${HELPER}/inspo`, {
       method: "POST",
@@ -90,42 +147,45 @@ export async function addInspoItem(dataUrl, note = "") {
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.item) {
-      return { via: "helper", item: data.item, items: null };
+      // Prefer helper id/path, but keep dataUrl fallback for display.
+      const item = {
+        ...data.item,
+        src: data.item.src || dataUrl,
+        preview: dataUrl,
+      };
+      const items = rememberLocalInspo(item);
+      return { via: "helper", item, items };
     }
   } catch {
-    // fall through to local
+    // fall through to local-only
   }
 
-  const item = {
-    id: newId(),
-    src: dataUrl,
-    createdAt: new Date().toISOString(),
-  };
-  const cleaned = String(note || "").trim();
-  if (cleaned) item.note = cleaned;
-  const items = [item, ...readLocal()];
-  writeLocal(items);
-  return { via: "local", item, items };
+  const items = rememberLocalInspo(localItem);
+  return { via: "local", item: localItem, items };
 }
 
 export async function deleteInspoItem(id, items) {
+  markDeleted(id);
+  const next = (items || readLocal()).filter((x) => String(x.id) !== String(id));
+  writeLocal(next);
+
   try {
     const res = await fetch(`${HELPER}/inspo`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
     });
-    if (res.ok) return { via: "helper", items: null };
+    if (res.ok) return { via: "helper", items: next };
   } catch {
-    // fall through
+    // local already updated
   }
 
-  const next = (items || readLocal()).filter((x) => String(x.id) !== String(id));
-  writeLocal(next);
   return { via: "local", items: next };
 }
 
 export function inspoSrc(item) {
+  const preview = String(item?.preview || "");
+  if (preview.startsWith("data:")) return preview;
   const src = String(item?.src || "");
   if (!src) return "";
   if (src.startsWith("data:") || /^https?:\/\//i.test(src)) return src;
