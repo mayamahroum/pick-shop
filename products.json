@@ -13,7 +13,9 @@
         "https://media.weekday.com/assets/003/ba/a4/baa462d0901c2d6f74e695c91f820b77b6a0a58d_xxl-1.jpg?imwidth=1600",
         "https://media.weekday.com/assets/003/d6/a5/d6a5d85d757b9066dc1229228389954f5f68795f_xxl-1.jpg?imwidth=1600"
       ],
-      "createdAt": "2026-12-03T17:38:02.184Z"
+      "createdAt": "2026-12-03T17:38:02.184Z",
+      "trashed": true,
+      "trashedAt": "2026-12-03T17:38:14.370Z"
     },
     {
       "id": "p_mx7u70kp_j9rh04",
