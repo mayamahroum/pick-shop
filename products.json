@@ -1,6 +1,17 @@
 {
   "products": [
     {
+      "id": "p_mx7u6erk_9zfdxs",
+      "url": "https://www.asos.com/de/asos-design/asos-design-lounge-pyjamahose-mit-pointelle-struktur-in-rot/prd/211010941?affid=31680&_Cj0KCQiAw8TYBhCLARIsAORGCx4S8hb1TzKjrQKVfMAw4PMr684tC34vbSSq5o-TT3KgE2FQmg82SrAaAr2jEALw_wcB&channelref=product+search&ppcadref=24225474143||&utm_source=google&utm_medium=cpc&utm_campaign=24225474143&utm_content=&utm_term=&gad_source=1&gad_campaignid=24230854231&gbraid=0AAAAADqFjOCfIr47XhuxkdjIlgWT419HW&gclid=Cj0KCQiAw8TYBhCLARIsAORGCx4S8hb1TzKjrQKVfMAw4PMr684tC34vbSSq5o-TT3KgE2FQmg82SrAaAr2jEALw_wcB",
+      "store": "ASOS",
+      "title": "Weekday Tanktop mit Knopfdetail an der Seite in Kirschrot",
+      "price": "19.99 EUR",
+      "images": [
+        "https://images.asos-media.com/products/weekday-tanktop-mit-knopfdetail-an-der-seite-in-kirschrot/211044600-1-cherryred?$n_240w$&wid=168&fit=constrain"
+      ],
+      "createdAt": "2026-12-03T17:36:17.984Z"
+    },
+    {
       "id": "p_mx7tkwjn_t1jff2",
       "url": "https://example.com/test-item",
       "store": "TEST",
